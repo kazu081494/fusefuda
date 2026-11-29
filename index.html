@@ -2709,7 +2709,7 @@ document.addEventListener('click',e=>{
       G.detail=x;G.schoolInfo=false;
       if(G.phase==='arrange'){const k=G.sgPlan.findIndex(p=>p.x===x);
         if(k>=G.sgLock){G.sgPlan.splice(k,1);sgFixPlan();G.sel=null;G.detail=null}
-        else if(k<0&&!sgCanAdd(x,G.burnMode)){if(G.sel===x){G.sgPlan.push({x,burn:G.burnMode,ougi:G.sgOugiNext});G.sgOugiNext=false;G.sel=null;G.detail=null}else G.sel=x}
+        else if(k<0&&!sgCanAdd(x,G.burnMode)){if(G.sel===x){G.sgPlan.push({x,burn:G.burnMode,ougi:G.sgOugiNext});G.sgOugiNext=false;G.burnMode=false;G.sel=null;G.detail=null}else G.sel=x}
         render();return}
       if(G.phase==='select'){
         if(G.burnMode&&tutStep()&&!(tutStep().burn||[]).includes(x.id)){render();return}
