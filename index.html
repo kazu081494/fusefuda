@@ -500,6 +500,10 @@ details.opp-info .dl{margin-top:8px}
 @keyframes spark{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scaleY(.3)}60%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(46px) scaleY(1)}}
 .clashflash{position:absolute;inset:0;z-index:5;background:radial-gradient(circle at 50% 48%,#fff 0,rgba(255,240,200,.7) 18%,transparent 55%);opacity:0;pointer-events:none;animation:clashflash .4s .2s ease-out both}
 @keyframes clashflash{25%{opacity:.9}100%{opacity:0}}
+.hand.sgh{gap:4px;padding:6px 0}
+.hand.sgh .card{min-height:0;aspect-ratio:auto;height:86px;padding:3px 4px}
+.hand.sgh .card .ctext,.hand.sgh .card .art,.hand.sgh .card .cart{display:none}
+.hand.sgh .card .cname{font-size:11px;line-height:1.2;margin-top:15px}
 .pile{display:flex;flex-direction:column;gap:6px}
 .pile-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .pile-h b{font-size:16px}
@@ -1039,7 +1043,7 @@ const YABUSUMA=6;  // 矢衾：次のターンに届く矢
 const TOAST_MS=5000;  // お知らせが出ている時間
 const NR_LURE=5;  // 新ルール：罠が防御を誘い出したときに押す歩数
 /* 三合勝負（お試しモード）：1試合＝3回の斬り合い。1回ごとに5枚を順に伏せ、1枚ずつ同時に開ける */
-const SG_ROUNDS=3,SG_SLOTS=5,SG_DECK=15,SG_HAND=7,SG_NUM=['一','二','三'];
+const SG_ROUNDS=3,SG_SLOTS=5,SG_DECK=15,SG_HAND=10,SG_NUM=['一','二','三'];
 const KAGE_SWAP=5;  // 影の型：罠が墓地に行くたびに気力+5（発動・張り替え・外された、どれでも）
 /* 選んだ札を縛る：seal＝turns ターン封じる、hostage＝奪って2ターン預かる */
 function applyPick(by,op,x,kind,turns,msgs){const w=by===G.p?'あなた':'相手',v=by===G.p?'相手':'あなた';
@@ -1487,6 +1491,7 @@ function startGame(kata,ougi,opts={}){
   // 三合勝負：デッキは15枚（いまのデッキをよく切って15枚だけ使う）。手札は斬り合いの初めに7枚まで引く
   G.sg=!!settings.sangou&&!opts.story;
   if(G.sg){for(const x of [G.p,G.c]){x.deck.push(...x.hand);x.hand=[];shuffle(x.deck);x.deck=x.deck.slice(0,SG_DECK)}
+    G.open=false;applyOpenTexts(false);
     Object.assign(G,{sgRound:1,sgSlot:null,sgPlan:[],sgCPlan:null,sgRows:[],sgLock:0,sgPeek:null,sgReplan:null,sgCReplan:false,sgOugiNext:false})}
   screen='game';startTurn();
 }
@@ -1581,7 +1586,7 @@ function sgCanAdd(x,burn){const P=G.p,plan=G.sgPlan;
   return costOf(x)>e?'気力不足':''}
 /* 外したあと、気力が足りなくなった札を外す */
 function sgFixPlan(){const pl=G.sgPlan,keep=pl.slice(0,G.sgLock);G.sgPlan=keep;for(const p of pl.slice(G.sgLock))if(!sgCanAdd(p.x,p.burn))G.sgPlan.push(p)}
-const sgNeed=()=>Math.min(SG_SLOTS,G.sgLock+G.p.hand.length);
+const sgNeed=()=>{const left=G.p.hand.filter(x=>!G.sgPlan.some(p=>p.x===x));return left.some(x=>!sgCanAdd(x,false)||!sgCanAdd(x,true))?Math.min(SG_SLOTS,G.sgLock+G.p.hand.length):G.sgPlan.length};
 function sgNext(){
   if(G.sgCReplan){G.sgCReplan=false;G.sgCPlan=sgCpuPlan(G.sgSlot+1,true)}
   if(G.sgReplan&&G.sgSlot!=null&&G.sgSlot<SG_SLOTS-1){G.sgPeek=G.sgReplan;G.sgReplan=null;G.sgLock=G.sgSlot+1;G.sgPlan=G.sgPlan.slice(0,SG_SLOTS);G.sgOugiNext=false;sgFixPlan();G.phase='arrange';G.sel=null;G.detail=null;G.burnMode=false;render();return}
@@ -2241,7 +2246,7 @@ function menuHTML(){
     <div class="panel">
       <div class="openrule"><div class="row"><span>三合勝負（お試しモード）</span>
         <button class="chip${settings.sangou?' on':''}" data-act="sangou" aria-pressed="${!!settings.sangou}">${settings.sangou?'オン':'オフ'}</button></div>
-        <p class="small muted">1試合は<b>3回の斬り合い</b>。1回の斬り合いでは、手札7枚から<b>5枚を順番に伏せ</b>、1枚ずつ同時に開けて斬り合う。燃やした気力は、そのあとの札に使える。奥義は、置いた札の番で使う（斬り合いごとに1回）。罠は斬り合いが終わると消える。デッキは15枚（いまのデッキを切って15枚だけ使う）。3回終わって端まで届かなければ、橋の上の位置で決着。次の試合から効く</p></div>
+        <p class="small muted">1試合は<b>3回の斬り合い</b>。1回の斬り合いでは、手札10枚から<b>5枚を選んで順番に伏せ</b>、1枚ずつ同時に開けて斬り合う。燃やした気力は、そのあとの札に使える。奥義は、置いた札の番で使う（斬り合いごとに1回）。罠は斬り合いが終わると消える。相手の手札は見えない（攻・防・罠の内訳だけ見える）。デッキは15枚（いまのデッキを切って15枚だけ使う）。3回終わって端まで届かなければ、橋の上の位置で決着。次の試合から効く</p></div>
       <div class="openrule"><div class="row"><span>新ルール：三すくみ（お試し）</span>
         <button class="chip${settings.newRules?' on':''}" data-act="new-rules" aria-pressed="${!!settings.newRules}">${settings.newRules?'オン':'オフ'}</button></div>
         <p class="small muted">攻撃は燃やす・罠に強い。防御は攻撃に強い。<b>罠は防御に強い</b>（罠を張ったとき相手が防御なら、相手の防御の気力は戻らない）。<b>攻撃どうしは鍔迫り合い</b>（差だけ押す）。<b>攻撃の札は20まで</b>（攻撃24・30などは攻撃20・気力20になる）。<b>奥義は気をためて撃つ</b>（読み勝ち・10以上押し込まれたで気+1。3たまるたびに撃てる。柳の受け・幻惑・不動は2ターン）。<b>空振りした防御は気力が戻る</b>（相手が攻撃してこなかったら）。オンにすると、手札を見せ合うのはオフになる（オンにも戻せる）。次の試合から効く</p></div>
@@ -2344,7 +2349,7 @@ function builderHTML(){
   ${groups}`;
 }
 function sideChips(s,isP){
-  const c=[],kt=KATA[s.kata],og=OUGI[s.ougi],mixOn=!isP&&!isOpen()&&(G.p.kata==='me'||G.p.mixUntil>=G.turn);
+  const c=[],kt=KATA[s.kata],og=OUGI[s.ougi],mixOn=!isP&&!isOpen()&&(G.sg||G.p.kata==='me'||G.p.mixUntil>=G.turn);
   if(isP)c.push(`<button class="chip ${s.ougiUsed&&!s.ougiNow?'':'on'}" data-act="school-info" aria-label="${kt.name}の型・奥義${og.name}">${monHTML('kata',s.kata)}${monHTML('ougi',s.ougi)}${s.ougiNow?og.name+'中':s.genwakuUntil>=G.turn?`${og.name} 残${s.genwakuUntil-G.turn+1}`:s.ougiUsed?'済':og.name}</button>`);
   else{
     if(!mixOn)c.push(`<span class="chip">手札${s.hand.length}</span>`);
@@ -2352,7 +2357,7 @@ function sideChips(s,isP){
     c.push(`<span class="chip ${s.ougiUsed?'':'warn'}">${s.genwakuUntil>=G.turn?`${og.name} 残${s.genwakuUntil-G.turn+1}`:'奥義'+(s.ougiUsed?'済':'？')}</span>`);
     // 眼の型：相手の手札の内訳が見える
     if(isOpen()){const sn=oppDeckSeen();if(sn.length)c.push(`<span class="chip warn deckline">山の上：${sn.map(({x})=>def(x).eff?def(x).name:label(def(x))).join(' → ')}</span>`)}
-    else if(G.p.kata==='me'||G.p.mixUntil>=G.turn){const n=t=>s.hand.filter(i=>def(i).type===t).length;c.push(`<span class="chip on">${G.p.kata==='me'?'':'見切り・'}手札：攻${n('A')}・防${n('D')}・罠${n('T')}</span>`)}
+    else if(G.sg||G.p.kata==='me'||G.p.mixUntil>=G.turn){const n=t=>s.hand.filter(i=>def(i).type===t).length;c.push(`<span class="chip on">${G.p.kata==='me'||G.sg?'':'見切り・'}手札：攻${n('A')}・防${n('D')}・罠${n('T')}</span>`)}
   }
   for(const t of s.traps){
     const w=t.active?'':' wait',tt=t.active?'発動待ち':'次のターンから効く';
@@ -2525,7 +2530,7 @@ function gameHTML(){
     ${oppHand?`<section class="opp-row${picking?' picking':''}" aria-label="相手の手札"><span class="opp-lbl">${picking?(G.pick[0].kind==='seal'?`封じる札を<br>選ぶ`:'奪う札を<br>選ぶ'):'相手の<br>手札'}</span><div class="opp-hand${isOpen()?' open':''}" style="--n:${Math.max(4,C.hand.length)}">${oppHand}</div></section>`:''}
     <section class="side me-side" aria-label="あなた">
       <div class="side-head"><div class="who-line">${energyHTML(P)}</div>${sideChips(P,true)}</div>
-      <div class="hand${P.hand.length>HAND_MAX?' stack':''}" style="--n:${Math.max(HAND_MAX,P.hand.length)}">${hand}</div>
+      <div class="hand${G.sg&&P.hand.length>HAND_MAX?' sgh':P.hand.length>HAND_MAX?' stack':''}" style="--n:${G.sg&&P.hand.length>HAND_MAX?5:Math.max(HAND_MAX,P.hand.length)}">${hand}</div>
       <div class="actions">${actions}</div>
     </section>
     ${toasts?`<div class="toasts" aria-live="polite">${toasts}</div>`:''}
