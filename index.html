@@ -836,9 +836,9 @@ const EFFECTS=[
   ['onryou','怨霊','A',8,10,'押せたら、墓地の怨霊1枚ごとに+5押す','押せたら、自分の墓地にある怨霊1枚ごとに、さらに5押す'],
   ['kyojitsu','虚実','A',13,15,'相手が防御していたら、攻撃+10','相手が防御していたら、攻撃の数字が10増える（攻撃13なら23で押し合う）'],
   ['kokoro','鎮火','A',8,10,'押せたら、次のターン相手は燃やせない','押せたら、次のターン相手は札を燃やせない'],
-  ['chouhan','丁半','A',8,10,'賽が丁なら攻撃+15、半なら攻撃0','開けたとき賽を振る。丁（2・4・6）なら攻撃の数字+15、半（1・3・5）なら攻撃0'],
+  ['chouhan','丁半','A',8,10,'賽が丁なら攻撃+10、半なら攻撃0','開けたとき賽を振る。丁（2・4・6）なら攻撃の数字+10、半（1・3・5）なら攻撃0'],
   ['oobakuchi','大博打','A',13,15,'賽が4〜6なら攻撃が倍、1〜3なら自分が10押される','開けたとき賽を振る。4〜6なら攻撃の数字が倍（26）、1〜3なら攻撃はそのままだが、自分も10押される'],
-  ['inoshika','猪鹿蝶','A',8,10,'賽を3つ振り、全部違う目なら攻撃+20','開けたとき賽を3つ振る。3つとも違う目（猪・鹿・蝶がそろう）なら、攻撃の数字+20'],
+  ['inoshika','猪鹿蝶','A',8,10,'賽を3つ振り、全部違う目なら攻撃+15','開けたとき賽を3つ振る。3つとも違う目（猪・鹿・蝶がそろう）なら、攻撃の数字+15'],
   ['nino','二の矢','A',8,10,'前のターンも攻撃なら、攻撃+15','前のターンにも攻撃していたら、攻撃の数字が15増える'],
   ['yabusuma','矢衾','A',4,5,'次のターン、さらに6押す','出したら（押せなくても）、次のターンにもう一度、相手を6押す（何を出していても届く）'],
   ['yabusame','流鏑馬','A',13,15,'防がれても跳ね返されない','相手の防御に防ぎきられても、跳ね返されない'],
@@ -1049,6 +1049,7 @@ const SG_ROUNDS=3,SG_SLOTS=5,SG_DECK=20,SG_HAND=7,SG_TIME=60,SG_SLOW=1.6,SG_NUM=
 const BLOCK_GAIN=5;  // 防御で攻撃を防ぎきったら気力+5（防御が報われにくかったため）
 const YANAGI_BACK=10;
 const YN={refund:true,press:5};  // 柳の型：空振りした防御は気力が戻る／相手が攻撃も防御もしなければ5押す（守りの城が弱すぎたため）  // 柳の型：防ぎきって跳ね返すとき、さらに押す歩数（5→10）
+const SAI_CHOUHAN=10,SAI_INOSHIKA=15;  // 丁半・猪鹿蝶の上乗せ（賽の型の振り直しで強すぎたため 15→10、20→15）
 const KAGE_SWAP=5;  // 影の型：罠が墓地に行くたびに気力+5（発動・張り替え・外された、どれでも）
 /* 選んだ札を縛る：seal＝turns ターン封じる、hostage＝奪って2ターン預かる */
 function applyPick(by,op,x,kind,turns,msgs){const w=by===G.p?'あなた':'相手',v=by===G.p?'相手':'あなた';
@@ -1079,9 +1080,9 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
   // 賽の札（開けたときに振る）
   const dice=fx.dice=[];
   const saiA=(s,d,isP)=>{const w=isP?'':'相手の';let n=isP?np:nc;
-    if(d.eff==='chouhan'){const v=roll(s,x=>x%2===0);dice.push({who:isP?'p':'c',v:[v]});if(v%2===0){n+=15;notes.push(`${w}丁半：${v}で丁、攻撃+15`)}else{n=0;notes.push(`${w}丁半：${v}で半、攻撃0`)}}
+    if(d.eff==='chouhan'){const v=roll(s,x=>x%2===0);dice.push({who:isP?'p':'c',v:[v]});if(v%2===0){n+=SAI_CHOUHAN;notes.push(`${w}丁半：${v}で丁、攻撃+${SAI_CHOUHAN}`)}else{n=0;notes.push(`${w}丁半：${v}で半、攻撃0`)}}
     if(d.eff==='oobakuchi'){const v=roll(s,x=>x>=4);dice.push({who:isP?'p':'c',v:[v]});if(v>=4){n*=2;notes.push(`${w}大博打：${v}、攻撃が倍`)}else{fx[isP?'bakuP':'bakuC']=true;notes.push(`${w}大博打：${v}、外れ`)}}
-    if(d.eff==='inoshika'){const t=()=>[d6(),d6(),d6()],ok=a=>new Set(a).size===3;let a=t();if(s.kata==='sai'&&!ok(a))a=t();dice.push({who:isP?'p':'c',v:a});if(ok(a)){n+=20;notes.push(`${w}猪鹿蝶：${a.join('・')}、そろった！攻撃+20`)}else notes.push(`${w}猪鹿蝶：${a.join('・')}、そろわず`)}
+    if(d.eff==='inoshika'){const t=()=>[d6(),d6(),d6()],ok=a=>new Set(a).size===3;let a=t();if(s.kata==='sai'&&!ok(a))a=t();dice.push({who:isP?'p':'c',v:a});if(ok(a)){n+=SAI_INOSHIKA;notes.push(`${w}猪鹿蝶：${a.join('・')}、そろった！攻撃+${SAI_INOSHIKA}`)}else notes.push(`${w}猪鹿蝶：${a.join('・')}、そろわず`)}
     if(isP)np=n;else nc=n};
   if(kp==='A')saiA(P,pd,true);if(kc==='A')saiA(C,cd,false);
   // 五光（防御）
