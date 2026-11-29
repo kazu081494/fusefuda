@@ -504,6 +504,7 @@ details.opp-info .dl{margin-top:8px}
 .hand.sgh{gap:4px;padding:6px 0}
 .hand.sgh .card{min-height:0;aspect-ratio:auto;height:86px;padding:3px 4px}
 .hand.sgh .card .ctext,.hand.sgh .card .art,.hand.sgh .card .cart{display:none}
+.hand.sgh .card .tag{bottom:3px;font-size:9.5px;padding:0 5px;z-index:4;max-width:94%;overflow:hidden;text-overflow:ellipsis}
 .hand.sgh .card .cname{font-size:11px;line-height:1.2;margin-top:15px}
 .pile{display:flex;flex-direction:column;gap:6px}
 .pile-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -1585,7 +1586,9 @@ function useOugi(){
 /* ---------- 三合勝負 ---------- */
 const sgShort=d=>d.eff?d.name:TY[d.type].name+d.num;
 /* 並べた札のうち、k番目（0から）を出す時点の気力の見込み（燃やした分は、そのあとの札に使える） */
-function sgEnergyAt(s,plan,k){let e=s.energy;for(let j=G.sgLock;j<k&&j<plan.length;j++){const p=plan[j];if(!p)continue;if(p.burn)e+=burnVal(def(p.x),s);else e-=costOf(p.x)}return e}
+/* 花見で一杯（賽）は、振るまで分からないので、多く見て 30（少なく見て 5）。足りなければ、開けたときに見送り */
+function sgEnergyAt(s,plan,k,low){let e=s.energy;for(let j=G.sgLock;j<k&&j<plan.length;j++){const p=plan[j];if(!p)continue;if(p.burn)e+=burnVal(def(p.x),s)+(def(p.x).eff==='hanami'?(low?5:30):0);else e-=costOf(p.x)}return e}
+const sgDice=x=>!G.burnMode&&costOf(x)>sgEnergyAt(G.p,G.sgPlan,G.sgPlan.length,true);
 /* その札を次の枠に置けるか（理由。置けるなら空） */
 function sgCanAdd(x,burn){const P=G.p,plan=G.sgPlan;
   if(plan.length>=SG_SLOTS)return '枠が満杯';
@@ -2505,7 +2508,9 @@ function gameHTML(){
   const hand=P.hand.map(x=>{
     if(G.sg){const k=G.sgPlan.findIndex(p=>p.x===x);
       if(k>=0&&(ph==='arrange'||k>G.sgSlot))return cardHTML(x,{act:'hand',off:true,tag:`${k+1}番${G.sgPlan[k].burn?'・燃やす':''}${G.sgPlan[k].ougi?'・奥義':''}`});
-      if(ph==='arrange'){const why=sgCanAdd(x,G.burnMode);return cardHTML(x,{act:'hand',sel:G.sel===x,off:!!why,tag:why||(G.burnMode?`燃やす 気力+${burnVal(def(x),P)}`:''),tagBan:!!why,cls:G.burnMode&&G.sel===x?'burn':''})}}
+      if(ph==='arrange'){const why=sgCanAdd(x,G.burnMode);
+        if(G.burnMode){const v=burnVal(def(x),P),push=BURN_PUSH[def(x).eff]||0;return cardHTML(x,{act:'hand',off:!!why,cls:G.sel===x?'burn':'',badge:`<span class="bbadge${v<0?' neg':''}"><small>気力</small>${def(x).eff==='hanami'?'賽×5':(v>0?'+':'')+v}${push?`<small>${push}押す</small>`:''}</span>`,tag:why||'',tagBan:!!why})}
+        return cardHTML(x,{act:'hand',sel:G.sel===x,off:!!why,tag:why||(sgDice(x)?'賽しだい':''),tagBan:!!why})}}
     if(ph==='select'&&x===G.pBurn&&!G.burnMode)return cardHTML(x,{act:'hand',cls:'burn',tag:'燃やす',tagBan:true});
     if(ph==='select'&&G.burnMode)return tutStep()&&!(tutStep().burn||[]).includes(x.id)?cardHTML(x,{act:'hand',off:true,tag:'いまは使わない',tagBan:true}):(()=>{const v=burnVal(def(x),P),bb=burnBlock(P,x),push=BURN_PUSH[def(x).eff]||0;return cardHTML(x,{act:'hand',off:!!bb,cls:x===G.pBurn?'burn':'',badge:`<span class="bbadge${v<0?' neg':''}"><small>気力</small>${def(x).eff==='hanami'?'賽×5':(v>0?'+':'')+v}${push?`<small>${push}押す</small>`:''}</span>`,tag:bb||'',tagBan:!!bb})})();
     const why=ph==='select'?blockReason(P,x):'';
