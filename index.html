@@ -928,7 +928,7 @@ const PRESETS=[
 /* 流派：型（いつも効く。中身は相手に秘密だが、戦い方ににじみ出る）と奥義（1試合に1回、伏せる前に使う） */
 /* 型：いつも効く小さな特性。相手にも見えている（戦い方の色） */
 const KATA={
-  gou:{name:'剛',text:'攻撃で押し込めたら、さらに5歩押し込む'},
+  gou:{name:'剛',text:'攻撃で押し込めたら、さらに5歩押し込む。攻撃のとき、相手の防御を5崩す'},
   yanagi:{name:'柳',text:'防ぎきって跳ね返すとき、さらに10歩押し込む。防御が空振りしたら気力が戻り、相手が燃やす・罠なら構えの圧で5押す'},
   homura:{name:'炎',text:'燃やすと、気力が5多く増える'},
   kage:{name:'影',text:'罠を2枚まで張れる。自分の罠が墓地に行くたびに気力+5'},
@@ -1055,6 +1055,7 @@ const NR_LURE=5;  // 新ルール：罠が防御を誘い出したときに押�
 const SG_ROUNDS=3,SG_SLOTS=4,SG_DECK=20,SG_HAND=7,SG_TIME=60,SG_SLOW=1.6,SG_NUM=['一','二','三'];
 const BLOCK_GAIN=5;  // 防御で攻撃を防ぎきったら気力+5（防御が報われにくかったため）
 const YANAGI_BACK=10;
+const GOU={brk:5};  // 剛の型：攻撃のとき、相手の防御の数字を5下げる（柳に全く勝てなかったため）
 const YN={refund:true,press:5};  // 柳の型：空振りした防御は気力が戻る／相手が攻撃も防御もしなければ5押す（守りの城が弱すぎたため）  // 柳の型：防ぎきって跳ね返すとき、さらに押す歩数（5→10）
 const SAI_CHOUHAN=10,SAI_INOSHIKA=15;  // 丁半・猪鹿蝶の上乗せ（賽の型の振り直しで強すぎたため 15→10、20→15）
 const KAGE_SWAP=5;  // 影の型：罠が墓地に行くたびに気力+5（発動・張り替え・外された、どれでも）
@@ -1109,7 +1110,8 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
     else if(nc>np){toP=nc;why=`攻撃どうし：${nc}が${np}に勝って、${nc}押す`}
     else why=G.nr?`鍔迫り合い：同じ${np}で押し合い`:`攻撃どうし：同じ${np}で相打ち`;
   }else if(kp==='A'&&kc==='D'){
-    const wall=using(C,'uke'),dn=pd.eff==='kuzushi'&&!wall?Math.floor(nc/2):nc;
+    const wall=using(C,'uke'),dn0=pd.eff==='kuzushi'&&!wall?Math.floor(nc/2):nc,dn=P.kata==='gou'&&GOU.brk&&!wall?Math.max(0,dn0-GOU.brk):dn0;
+    if(dn!==dn0)notes.push(`${kataOf(P,true)}：相手の防御を${GOU.brk}崩した`);
     if(dn!==nc)notes.push(`崩し：相手の防御${nc}を${dn}に崩した`);
     if(pd.eff==='kantsu'||using(P,'gougeki')||(G.nr&&using(P,'issen'))){toC=np;why=pd.eff==='kantsu'?'貫通：防御を無視して押す':'剛撃：防御を無視して押す';if(pd.eff!=='kantsu')fx.ougiP='gougeki'}
     else if(wall||dn>=np){
@@ -1126,7 +1128,8 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
     if(toP>0&&P.kata==='yumi'){toP=Math.floor(toP/2);notes.push('射の型：遠間から射るので、跳ね返しは半分')}
     if(cd.eff==='fuuji'&&toC===0){fx.banP=true;notes.push('封じ手：次のターン、あなたは攻撃できない')}
   }else if(kc==='A'&&kp==='D'){
-    const wall=using(P,'uke'),dp=cd.eff==='kuzushi'&&!wall?Math.floor(np/2):np;
+    const wall=using(P,'uke'),dp0=cd.eff==='kuzushi'&&!wall?Math.floor(np/2):np,dp=C.kata==='gou'&&GOU.brk&&!wall?Math.max(0,dp0-GOU.brk):dp0;
+    if(dp!==dp0)notes.push(`${kataOf(C,false)}：あなたの防御を${GOU.brk}崩された`);
     if(dp!==np)notes.push(`相手の崩し：あなたの防御${np}を${dp}に崩された`);
     if(cd.eff==='kantsu'||using(C,'gougeki')||(G.nr&&using(C,'issen'))){toP=nc;why=cd.eff==='kantsu'?'相手の貫通：防御を無視して押された':'相手の剛撃：防御を無視して押された';if(cd.eff!=='kantsu')fx.ougiC='gougeki'}
     else if(wall||dp>=nc){
