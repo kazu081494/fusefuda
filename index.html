@@ -1503,7 +1503,8 @@ function startGame(kata,ougi,opts={}){
   if(!G.c.hand.some(x=>def(x).type==='A')){G.c.deck.push(...G.c.hand);G.c.hand=[];shuffle(G.c.deck);drawN(G.c,HAND_START);G.cMull=true}
   G.cKnow=opts.know||0;G.cRead=opts.read||.8;if(opts.hand){G.c.handMax=HAND_MAX+opts.hand;drawN(G.c,opts.hand)}G.c.ougiLeft=opts.ougi||1;
   // 三合勝負：デッキは20枚（いまのデッキをよく切って20枚だけ使う）。手札は斬り合いの初めに7枚まで引く
-  G.sg=!!settings.sangou&&!opts.story;
+  G.sg=!!settings.sangou;  // 勝ち抜き戦も三合勝負で（強い相手は手札が多い）
+  G.sgCHand=opts.hand||0;
   if(G.sg){for(const x of [G.p,G.c]){x.deck.push(...x.hand);x.hand=[];shuffle(x.deck);x.deck=x.deck.slice(0,SG_DECK)}
     G.open=false;applyOpenTexts(false);
     Object.assign(G,{sgRound:1,sgSlot:null,sgPlan:[],sgCPlan:null,sgRows:[],sgLock:0,sgPeek:null,sgReplan:null,sgCReplan:false,sgOugiNext:false})}
@@ -1629,7 +1630,7 @@ function sgBeginRound(){
   const msgs=[];
   for(const s of [G.p,G.c]){
     for(const t of [...s.traps]){removeFrom(s.traps,t);graveTrap(s,t.inst,msgs)}
-    while(s.hand.length<SG_HAND&&s.deck.length)s.hand.push(s.deck.pop());
+    while(s.hand.length<SG_HAND+(s===G.c?G.sgCHand||0:0)&&s.deck.length)s.hand.push(s.deck.pop());
     s.ougiUsed=false;
   }
   if(G.sgRound>1){G.notices.push({t:`第${SG_NUM[G.sgRound-1]}合：張っていた罠は消え、手札を${SG_HAND}枚まで引いた。奥義もまた使える`});msgs.forEach(m=>G.notices.push({t:m}))}
