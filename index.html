@@ -589,6 +589,9 @@ details.opp-info .dl{margin-top:8px}
 .btn.sub.on{background:var(--lose);color:var(--ink)}
 .card.burn{opacity:.6;box-shadow:0 0 0 3px var(--lose)}
 .energy .plus{color:var(--lose);font-weight:700;font-size:13px;margin-left:1px}
+.sgproj{font-family:var(--font-display);font-weight:800;font-size:17px;margin-left:3px;white-space:nowrap;color:var(--fg);display:inline-flex;align-items:baseline;gap:3px}
+.sgproj small{font-family:var(--font-body);font-size:10.5px;font-weight:700;display:inline-flex;gap:3px}.sgproj .up{font-style:normal;color:var(--win)}.sgproj .down{font-style:normal;color:var(--lose)}
+.sgc span small{display:block;font-size:9px}.sgc span small.win{color:var(--win)}.sgc span small.lose{color:var(--lose)}
 .who-line>.gain{color:var(--win);font-family:var(--font-display);font-weight:800;font-size:20px;margin-left:4px}
 .energy .gain{color:var(--win);font-weight:700;font-size:13px;margin-left:2px;animation:pop .5s ease-out both}
 @keyframes pop{from{transform:scale(1.8);opacity:0}to{transform:none;opacity:1}}
@@ -1596,9 +1599,13 @@ const sgShort=d=>d.eff?d.name:TY[d.type].name+d.num;
 /* 出したら気力が増える札（開けたときに効く）。伏せた時点で決まっているので、並べるときに足す。相手の効果で崩れたら、そのとき見送り */
 const SG_OPEN_GAIN={meisou:15,hikiashi:20};
 function sgEnergyAt(s,plan,k,low){let e=s.energy;for(let j=G.sgLock;j<k&&j<plan.length;j++){const p=plan[j];if(!p)continue;if(p.burn)e+=burnVal(def(p.x),s)+(def(p.x).eff==='hanami'?(low?5:30):0);else e+=-costOf(p.x)+(SG_OPEN_GAIN[def(p.x).eff]||0)}return e}
-/* 並べた札で増える気力の合計（燃やす・瞑想など）。花見で一杯は賽しだい */
-function sgGainHTML(){let n=0,dice=false;for(const p of G.sgPlan.slice(G.sgLock)){const d=def(p.x);if(p.burn){n+=burnVal(d,G.p);if(d.eff==='hanami')dice=true}else n+=SG_OPEN_GAIN[d.eff]||0}
-  return n||dice?`<span class="gain">${n>0?'+'+n:n<0?n:''}${dice?'＋賽':''}</span>`:''}
+/* 1枚ぶんの気力の増減（燃やす：+増える分、出す：−気力＋開けて増える分） */
+const sgDelta=p=>{const d=def(p.x);return p.burn?burnVal(d,G.p):-costOf(p.x)+(SG_OPEN_GAIN[d.eff]||0)};
+/* 並べているあいだ、気力の横に：並べ終えたときの見込み（増える分・使う分） */
+function sgGainHTML(){const pl=G.sgPlan.slice(G.sgLock);if(!pl.length)return '';let up=0,down=0,dice=false;
+  for(const p of pl){const d=def(p.x);if(p.burn){up+=burnVal(d,G.p);if(d.eff==='hanami')dice=true}else{down+=costOf(p.x);up+=SG_OPEN_GAIN[d.eff]||0}}
+  const end=sgEnergyAt(G.p,G.sgPlan,G.sgPlan.length,true);
+  return `<span class="sgproj">→<b>${end}</b>${dice?'＋賽':''}<small>${up?`<i class="up">+${up}</i>`:''}${down?`<i class="down">−${down}</i>`:''}</small></span>`}
 const sgDice=x=>!G.burnMode&&costOf(x)>sgEnergyAt(G.p,G.sgPlan,G.sgPlan.length,true);
 /* その札を次の枠に置けるか（理由。置けるなら空） */
 function sgCanAdd(x,burn){const P=G.p,plan=G.sgPlan;
@@ -2589,7 +2596,7 @@ function sgColHTML(side){
       else if(G.sgPeek&&p){t=G.sgPeek==='shingan'?(p.burn?'燃やす':sgShort(def(p.x))):kindOf(p);cls=' peek'+tyc(p)}else t='伏'}
     else{const p=G.sgPlan[i];
       if(done){t=done.p;cls=' open'+tyc(p)}
-      else if(p){t=`${p.burn?'燃 ':''}${sgShort(def(p.x))}`;cls=(ph==='arrange'&&i>=G.sgLock?' mine':' set')+tyc(p)}
+      else if(p){const dl=sgDelta(p),dc=def(p.x).eff==='hanami'&&p.burn;t=`${p.burn?'燃 ':''}${sgShort(def(p.x))}<small class="${dl>0||dc?'win':dl<0?'lose':''}">気${dc?'+賽':dl>0?'+'+dl:dl<0?'−'+(-dl):'±0'}</small>`;cls=(ph==='arrange'&&i>=G.sgLock?' mine':' set')+tyc(p)}
       else t=ph==='arrange'&&i===G.sgPlan.length?'ここ':'';
       if(p&&p.ougi)t+='<em>奥</em>'}
     const net=done&&side==='p'?`<small class="${done.net>0?'win':done.net<0?'lose':''}">${done.net>0?'+'+done.net:done.net||'±0'}</small>`:'';
