@@ -921,7 +921,7 @@ const PRESETS=[
 /* 型：いつも効く小さな特性。相手にも見えている（戦い方の色） */
 const KATA={
   gou:{name:'剛',text:'攻撃で押し込めたら、さらに5歩押し込む'},
-  yanagi:{name:'柳',text:'防ぎきって跳ね返すとき、さらに10歩押し込む'},
+  yanagi:{name:'柳',text:'防ぎきって跳ね返すとき、さらに10歩押し込む。防御が空振りしたら気力が戻り、相手が燃やす・罠なら構えの圧で5押す'},
   homura:{name:'炎',text:'燃やすと、気力が5多く増える'},
   kage:{name:'影',text:'罠を2枚まで張れる。自分の罠が墓地に行くたびに気力+5'},
   me:{name:'眼',text:'相手の手札の内訳（攻撃・防御・罠が何枚ずつか）が見える。読み勝ちしたら、さらに5押す'},
@@ -1046,7 +1046,8 @@ const NR_LURE=5;  // 新ルール：罠が防御を誘い出したときに押�
 /* 三合勝負（お試しモード）：1試合＝3回の斬り合い。1回ごとに5枚を順に伏せ、1枚ずつ同時に開ける */
 const SG_ROUNDS=3,SG_SLOTS=5,SG_DECK=20,SG_HAND=7,SG_TIME=60,SG_SLOW=1.6,SG_NUM=['一','二','三'];
 const BLOCK_GAIN=5;  // 防御で攻撃を防ぎきったら気力+5（防御が報われにくかったため）
-const YANAGI_BACK=10;  // 柳の型：防ぎきって跳ね返すとき、さらに押す歩数（5→10）
+const YANAGI_BACK=10;
+const YN={refund:true,press:5};  // 柳の型：空振りした防御は気力が戻る／相手が攻撃も防御もしなければ5押す（守りの城が弱すぎたため）  // 柳の型：防ぎきって跳ね返すとき、さらに押す歩数（5→10）
 const KAGE_SWAP=5;  // 影の型：罠が墓地に行くたびに気力+5（発動・張り替え・外された、どれでも）
 /* 選んだ札を縛る：seal＝turns ターン封じる、hostage＝奪って2ターン預かる */
 function applyPick(by,op,x,kind,turns,msgs){const w=by===G.p?'あなた':'相手',v=by===G.p?'相手':'あなた';
@@ -1158,8 +1159,11 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
   for(const [b,isP,ok] of [[pb,true,kc],[cb,false,kp]]){if(!b)continue;const v=BURN_PUSH[b.eff]||0;if(!v)continue;if(ok==='D'){notes.push(`${isP?'':'相手の'}${b.name}：防御に止められた`);continue}if(isP)toC+=v;else toP+=v;notes.push(`${isP?'':'相手の'}${b.name}：${v}押す`)}
   // 構え：相手が攻撃してこなかったら、気力が戻る
   // 構え（新ルールでは、どの防御も）：相手が攻撃してこなかったら、払った気力が戻る
-  if(kp==='D'&&(pd.eff==='kamae'||G.nr)&&kc!=='A'){fx.refundP=true;notes.push(pd.eff==='kamae'?'構え：相手が攻撃してこなかったので、気力が戻る':'空振りした防御：気力が戻る')}
-  if(kc==='D'&&(cd.eff==='kamae'||G.nr)&&kp!=='A'){fx.refundC=true;notes.push(cd.eff==='kamae'?'相手の構え：あなたが攻撃しなかったので、相手の気力が戻る':'相手の空振りした防御：相手の気力が戻る')}
+  if(kp==='D'&&(pd.eff==='kamae'||G.nr||P.kata==='yanagi'&&YN.refund)&&kc!=='A'){fx.refundP=true;notes.push(pd.eff==='kamae'?'構え：相手が攻撃してこなかったので、気力が戻る':'空振りした防御：気力が戻る')}
+  if(kc==='D'&&(cd.eff==='kamae'||G.nr||C.kata==='yanagi'&&YN.refund)&&kp!=='A'){fx.refundC=true;notes.push(cd.eff==='kamae'?'相手の構え：あなたが攻撃しなかったので、相手の気力が戻る':'相手の空振りした防御：相手の気力が戻る')}
+  // 柳の型：構えているだけで圧をかける。相手が攻撃も防御もしなかったら押す
+  if(YN.press&&kp==='D'&&P.kata==='yanagi'&&kc!=='A'&&kc!=='D'){toC+=YN.press;notes.push(`${kataOf(P,true)}：構えの圧で${YN.press}押す`)}
+  if(YN.press&&kc==='D'&&C.kata==='yanagi'&&kp!=='A'&&kp!=='D'){toP+=YN.press;notes.push(`${kataOf(C,false)}：構えの圧で${YN.press}押された`)}
   // 受け手の軽減
   if(cd&&cd.eff==='ukenagashi'&&toC>0){toC=Math.floor(toC/2);notes.push('相手の受け流し：押す量が半分')}
   if(pd&&pd.eff==='ukenagashi'&&toP>0){toP=Math.floor(toP/2);notes.push('あなたの受け流し：押される量が半分')}
