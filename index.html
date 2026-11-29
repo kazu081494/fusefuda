@@ -921,7 +921,7 @@ const PRESETS=[
 /* 型：いつも効く小さな特性。相手にも見えている（戦い方の色） */
 const KATA={
   gou:{name:'剛',text:'攻撃で押し込めたら、さらに5歩押し込む'},
-  yanagi:{name:'柳',text:'防ぎきって跳ね返すとき、さらに5歩押し込む'},
+  yanagi:{name:'柳',text:'防ぎきって跳ね返すとき、さらに10歩押し込む'},
   homura:{name:'炎',text:'燃やすと、気力が5多く増える'},
   kage:{name:'影',text:'罠を2枚まで張れる。自分の罠が墓地に行くたびに気力+5'},
   me:{name:'眼',text:'相手の手札の内訳（攻撃・防御・罠が何枚ずつか）が見える。読み勝ちしたら、さらに5押す'},
@@ -1045,6 +1045,8 @@ const TOAST_MS=5000;  // お知らせが出ている時間
 const NR_LURE=5;  // 新ルール：罠が防御を誘い出したときに押す歩数
 /* 三合勝負（お試しモード）：1試合＝3回の斬り合い。1回ごとに5枚を順に伏せ、1枚ずつ同時に開ける */
 const SG_ROUNDS=3,SG_SLOTS=5,SG_DECK=20,SG_HAND=7,SG_TIME=60,SG_SLOW=1.6,SG_NUM=['一','二','三'];
+const BLOCK_GAIN=5;  // 防御で攻撃を防ぎきったら気力+5（防御が報われにくかったため）
+const YANAGI_BACK=10;  // 柳の型：防ぎきって跳ね返すとき、さらに押す歩数（5→10）
 const KAGE_SWAP=5;  // 影の型：罠が墓地に行くたびに気力+5（発動・張り替え・外された、どれでも）
 /* 選んだ札を縛る：seal＝turns ターン封じる、hostage＝奪って2ターン預かる */
 function applyPick(by,op,x,kind,turns,msgs){const w=by===G.p?'あなた':'相手',v=by===G.p?'相手':'あなた';
@@ -1101,6 +1103,7 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
     if(dn!==nc)notes.push(`崩し：相手の防御${nc}を${dn}に崩した`);
     if(pd.eff==='kantsu'||using(P,'gougeki')||(G.nr&&using(P,'issen'))){toC=np;why=pd.eff==='kantsu'?'貫通：防御を無視して押す':'剛撃：防御を無視して押す';if(pd.eff!=='kantsu')fx.ougiP='gougeki'}
     else if(wall||dn>=np){
+      fx.blockC=true;
       if(pd.eff==='youdou'){fx.nextAtkP=true;why='陽動：防がれたが、跳ね返されない（次のターン攻撃+10）'}
       else if(pd.eff==='yabusame')why='流鏑馬：防がれたが、跳ね返されない'
       else{toP=np;if(wall&&dn<np)fx.ougiC='uke';why=wall&&dn<np?`相手の柳の受け：攻撃${np}を防ぎきって、${np}跳ね返された`:`相手の防御${dn}が攻撃${np}を防ぎきって、${np}跳ね返された`}
@@ -1108,7 +1111,7 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
     }
     else{toC=np-dn;why=`攻撃${np}が防御${dn}を上回って、差の${np-dn}押す`}
     if(toP>0&&cd.eff==='hangeki'){toP+=10;notes.push('相手の反撃：さらに10押し返された')}
-    if(toP>0&&C.kata==='yanagi'){toP+=5;notes.push(`${kataOf(C,false)}：さらに5跳ね返された`)}
+    if(toP>0&&C.kata==='yanagi'){toP+=YANAGI_BACK;notes.push(`${kataOf(C,false)}：さらに${YANAGI_BACK}跳ね返された`)}
     if(toP>0&&C.haisui){toP+=HAISUI_BACK;notes.push(`相手の背水：さらに${HAISUI_BACK}押し返された`)}
     if(toP>0&&P.kata==='yumi'){toP=Math.floor(toP/2);notes.push('射の型：遠間から射るので、跳ね返しは半分')}
     if(cd.eff==='fuuji'&&toC===0){fx.banP=true;notes.push('封じ手：次のターン、あなたは攻撃できない')}
@@ -1117,6 +1120,7 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
     if(dp!==np)notes.push(`相手の崩し：あなたの防御${np}を${dp}に崩された`);
     if(cd.eff==='kantsu'||using(C,'gougeki')||(G.nr&&using(C,'issen'))){toP=nc;why=cd.eff==='kantsu'?'相手の貫通：防御を無視して押された':'相手の剛撃：防御を無視して押された';if(cd.eff!=='kantsu')fx.ougiC='gougeki'}
     else if(wall||dp>=nc){
+      fx.blockP=true;
       if(cd.eff==='youdou'){fx.nextAtkC=true;why='相手の陽動：防いだが、跳ね返せない（相手は次のターン攻撃+10）'}
       else if(cd.eff==='yabusame')why='相手の流鏑馬：防いだが、跳ね返せない'
       else{toC=nc;if(wall&&dp<nc)fx.ougiP='uke';why=wall&&dp<nc?`柳の受け：攻撃${nc}を防ぎきって、${nc}跳ね返した`:`防御${dp}が攻撃${nc}を防ぎきって、${nc}跳ね返した`}
@@ -1124,7 +1128,7 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
     }
     else{toP=nc-dp;why=`相手の攻撃${nc}が防御${dp}を上回って、差の${nc-dp}押される`}
     if(toC>0&&pd.eff==='hangeki'){toC+=10;notes.push('反撃：さらに10押し返した')}
-    if(toC>0&&P.kata==='yanagi'){toC+=5;notes.push(`${kataOf(P,true)}：さらに5跳ね返した`)}
+    if(toC>0&&P.kata==='yanagi'){toC+=YANAGI_BACK;notes.push(`${kataOf(P,true)}：さらに${YANAGI_BACK}跳ね返した`)}
     if(toC>0&&P.haisui){toC+=HAISUI_BACK;notes.push(`背水：さらに${HAISUI_BACK}押し返した`)}
     if(toC>0&&C.kata==='yumi'){toC=Math.floor(toC/2);notes.push('相手の射の型：遠間なので、跳ね返しは半分')}
     if(pd.eff==='fuuji'&&toP===0){fx.banC=true;notes.push('封じ手：次のターン、相手は攻撃できない')}
@@ -1926,6 +1930,8 @@ function resolve(){
   for(const [s,d] of [[P,pd],[C,cd]])s.atkStreak=kind(d)==='A'?(s.atkStreak||0)+1:0;
   // 発動した罠を捨てる
   for(const [s,fired] of [[P,r.fx.firedP],[C,r.fx.firedC]])for(const f of fired){const t=s.traps.find(t=>t.inst.uid===f.uid);if(t){removeFrom(s.traps,t);graveTrap(s,t.inst,msgs)}}
+  if(r.fx.blockP){P.energy=clampE(P.energy+BLOCK_GAIN);msgs.push(`防ぎきった：あなたは気力+${BLOCK_GAIN}`)}
+  if(r.fx.blockC){C.energy=clampE(C.energy+BLOCK_GAIN);msgs.push(`相手は防ぎきった：相手は気力+${BLOCK_GAIN}`)}
   if(r.fx.stealFromP){const k=Math.min(P.energy,r.fx.stealFromP);P.energy-=k;C.energy=clampE(C.energy+k)}
   if(r.fx.stealFromC){const k=Math.min(C.energy,r.fx.stealFromC);C.energy-=k;P.energy=clampE(P.energy+k)}
   // 火消し・鳴子：燃やした気力を消す／もらう
