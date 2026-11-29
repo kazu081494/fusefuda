@@ -488,6 +488,9 @@ details.opp-info .dl{margin-top:8px}
 .sgc.k-A{box-shadow:inset 3px 0 0 var(--atk)}.sgc.k-D{box-shadow:inset 3px 0 0 var(--def)}.sgc.k-T{box-shadow:inset 3px 0 0 var(--trap)}.sgc.k-B{box-shadow:inset 3px 0 0 #c4772a}
 .sgc.open{background:rgba(40,48,60,.85)}.sgc.peek{color:#f2c46b;border-style:dashed}.sgc.mine{border-color:var(--accent);cursor:pointer}.sgc.empty{opacity:.55}
 .sgc.now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 10px rgba(226,178,71,.55)}
+.sghist h4{margin:10px 0 4px;font-size:13px;color:var(--accent)}
+.sghrow{display:grid;grid-template-columns:3em repeat(5,minmax(0,1fr));gap:3px;margin-bottom:3px}
+.sghrow .sgc{min-height:40px;font-size:11px}
 .sgcall{font-size:36px;white-space:nowrap;margin:0 -60px;text-align:center;font-weight:700;letter-spacing:.12em;color:#fff;text-shadow:0 0 12px rgba(0,0,0,.9),0 0 24px rgba(226,178,71,.6);animation:sgcall 2.6s ease-out both}
 @keyframes sgcall{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 .stage.clash.play .samurai.opp,.stage.clash.play .samurai.opp.lunge{animation:dashO .55s ease-out}
@@ -2035,7 +2038,7 @@ function resolve(){
   for(const [s,kind,turns] of want){const op=s===P?C:P;if(!op.hand.length)continue;
     if(s===P)G.pick.push({kind,turns});
     else{const x=op.hand.filter(i=>!(i.sealUntil>=G.turn+1)).sort((a,b)=>((def(b).num||0)+def(b).cost)-((def(a).num||0)+def(a).cost))[0]||op.hand[0];applyPick(C,P,x,kind,turns,msgs)}}
-  if(G.sg&&G.sgSlot!=null){const t=(x,b,opp)=>b?'燃やす':!x?'見送り':def(x).type==='T'&&opp?'罠':sgShort(def(x));(G.sgRows[G.sgRound-1]||(G.sgRows[G.sgRound-1]=[]))[G.sgSlot]={p:t(G.pPlay,G.pBurned),c:t(G.cPlay,G.cBurned,true),net:r.net}}
+  if(G.sg&&G.sgSlot!=null){const t=(x,b,opp)=>b?'燃やす':!x?'見送り':def(x).type==='T'&&opp?'罠':sgShort(def(x));(G.sgRows[G.sgRound-1]||(G.sgRows[G.sgRound-1]=[]))[G.sgSlot]={p:t(G.pPlay,G.pBurned),c:t(G.cPlay,G.cBurned,true),net:r.net,pk:G.pBurned?'B':G.pPlay?def(G.pPlay).type:'',ck:G.cBurned?'B':G.cPlay?def(G.cPlay).type:''}}
   G.phase='result';
   if(G.over){clearSave();recordResult();storyAfterMatch();startFinale()}else saveGame();
   if(!G.over){
@@ -2382,6 +2385,7 @@ function sideChips(s,isP){
   if(isP)c.push(`<button class="chip ${s.ougiUsed&&!s.ougiNow?'':'on'}" data-act="school-info" aria-label="${kt.name}の型・奥義${og.name}">${monHTML('kata',s.kata)}${monHTML('ougi',s.ougi)}${s.ougiNow?og.name+'中':s.genwakuUntil>=G.turn?`${og.name} 残${s.genwakuUntil-G.turn+1}`:s.ougiUsed?'済':og.name}</button>`);
   else{
     if(!mixOn)c.push(`<span class="chip">手札${s.hand.length}</span>`);
+    if(G.sg&&G.sgRound>1)c.push(`<button class="chip" data-act="sg-hist">これまでの札</button>`);
     if(G.nr&&!G.sg)c.push(`<span class="chip ki${(s.ki||0)>=KI_MAX?' full':''}" aria-label="奥義の気${s.ki||0}">気${'●'.repeat(s.ki||0)}${'○'.repeat(KI_MAX-(s.ki||0))}</span>`+(s.genwakuUntil>=G.turn?`<span class="chip warn">${og.name} 残${s.genwakuUntil-G.turn+1}</span>`:''));else
     c.push(`<span class="chip ${s.ougiUsed?'':'warn'}">${s.genwakuUntil>=G.turn?`${og.name} 残${s.genwakuUntil-G.turn+1}`:'奥義'+(s.ougiUsed?'済':'？')}</span>`);
     // 眼の型：相手の手札の内訳が見える
@@ -2638,6 +2642,15 @@ function modalHTML(){
   if(G.modal==='resign')return `<div class="modal-bg" data-act="close-modal"><div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="rsg">
     <h3 id="rsg">投了しますか？</h3><p class="small muted">この試合は負けになります。</p>
     <div class="row"><button class="btn" data-act="resign-yes">はい（投了する）</button><button class="btn ghost" data-act="close-modal">いいえ（続ける）</button></div></div></div>`;
+  // 三合勝負：これまでの斬り合いで出した札
+  if(G.modal==='sghist'){
+    const cell=(t,k,i,net)=>`<div class="sgc open${k?' k-'+k:''}"><b>${i+1}</b><span>${t||'—'}</span>${net!=null?`<small class="${net>0?'win':net<0?'lose':''}">${net>0?'+'+net:net||'±0'}</small>`:''}</div>`;
+    const rounds=G.sgRows.map((row,ri)=>row&&row.length?`<h4>第${SG_NUM[ri]}合${ri===G.sgRound-1?'（いま）':''}</h4>
+      <div class="sghrow"><span class="sglbl">相手</span>${[0,1,2,3,4].map(i=>row[i]?cell(row[i].c,row[i].ck,i):cell('',null,i)).join('')}</div>
+      <div class="sghrow"><span class="sglbl">あなた</span>${[0,1,2,3,4].map(i=>row[i]?cell(row[i].p,row[i].pk,i,row[i].net):cell('',null,i)).join('')}</div>`:'').join('');
+    return `<div class="modal-bg" data-act="close-modal"><div class="modal sghist" role="dialog" aria-modal="true" aria-labelledby="sgh"><h3 id="sgh">これまでの札</h3>${rounds||'<p class="muted small">まだ無い</p>'}
+      <div class="row"><button class="btn ghost" data-act="close-modal">閉じる</button></div></div></div>`;
+  }
   if(G.modal==='log'){
     // 手ごとにまとめる（新しい手が上）。1行目（出した札と結果）を太く、効果は下に小さく
     const byTurn=[];for(const l of G.log){const m=l.match(/^(\d+)手目　(.*)$/);const t=m?+m[1]:0,txt=m?m[2]:l;let g=byTurn.find(x=>x.t===t);if(!g){g={t,items:[]};byTurn.push(g)}g.items.push(txt)}
@@ -2748,6 +2761,7 @@ document.addEventListener('click',e=>{
     case 'sg-ougi':if(G&&G.phase==='arrange'){const k=G.sgPlan.findIndex(p=>p.ougi);if(k>=0)G.sgPlan[k].ougi=false;else G.sgOugiNext=!G.sgOugiNext;render()}break;
     case 'sg-unplan':if(G&&G.phase==='arrange'){const k=+el.dataset.i;if(k>=G.sgLock&&G.sgPlan[k]){G.sgPlan.splice(k,1);sgFixPlan();render()}}break;
     case 'sg-go':sgGo();break;
+    case 'sg-hist':if(G){G.modal='sghist';render()}break;
     case 'sangou':settings.sangou=!settings.sangou;store.set(KEY_SET,settings);render();break;
     case 'pickopp':{if(!G||G.phase!=='result'||!G.pick||!G.pick.length)break;const x=G.c.hand.find(i=>String(i.uid)===el.dataset.uid);if(!x)break;const pk=G.pick.shift();const m=[];applyPick(G.p,G.c,x,pk.kind,pk.turns,m);m.forEach(t=>log(t));G.extra=[...(G.extra||[]),...m];
       if(!G.pick.length||!G.c.hand.length){G.pick=[];G.autoT=setTimeout(()=>{if(G&&G.phase==='result'&&!G.over)startTurn()},1400)}render();break}
