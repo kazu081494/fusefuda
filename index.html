@@ -478,15 +478,16 @@ details.opp-info .dl{margin-top:8px}
 .chip.ki{letter-spacing:1px;color:var(--accent)}
 .chip.ki.full{background:var(--lose);color:var(--ink);font-weight:700}
 .btn.kiready{box-shadow:0 0 0 2px var(--accent),0 0 14px rgba(226,178,71,.6)}
-.sgbar{display:flex;flex-direction:column;gap:3px;padding:4px 6px;margin:4px 0;background:rgba(6,9,14,.55);border:1px solid var(--line);border-radius:8px}
-.sgrow{display:grid;grid-template-columns:2.6em repeat(5,1fr);gap:3px;align-items:stretch}
-.sglbl{font-size:11px;color:var(--muted);align-self:center}
-.sgc{position:relative;min-height:34px;padding:2px 2px 2px 12px;border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.03);color:var(--fg);font:inherit;font-size:11px;line-height:1.25;text-align:left;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
-.sgc b{position:absolute;left:3px;top:2px;font-size:9px;color:var(--muted)}
-.sgc em{font-style:normal;margin-left:2px;padding:0 3px;border-radius:3px;background:var(--accent);color:#1a1206;font-size:9px;font-weight:700}
-.sgc small{font-size:10px;font-weight:700}.sgc small.win{color:var(--win)}.sgc small.lose{color:var(--lose)}
-.sgc.open{background:rgba(255,255,255,.08)}.sgc.peek{color:#f2c46b;border-style:dashed}.sgc.mine{border-color:var(--accent);cursor:pointer}
-.sgc.now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 10px rgba(226,178,71,.5)}
+.battle.sgst{grid-template-columns:44px minmax(0,.85fr) minmax(90px,1.15fr) minmax(0,.85fr) 44px;gap:4px}
+.sgcol{position:relative;z-index:3;display:flex;flex-direction:column;gap:3px;min-height:0;padding:14px 0 2px}
+.sgc{position:relative;flex:1 1 0;min-height:0;padding:1px 2px 1px 10px;border:1px solid var(--line);border-radius:5px;background:rgba(6,9,14,.72);color:var(--fg);font:inherit;font-size:9.5px;line-height:1.15;text-align:left;display:flex;flex-direction:column;justify-content:center;overflow:hidden;word-break:break-all}
+.sgc span{overflow:hidden;max-height:2.3em}
+.sgc b{position:absolute;left:2px;top:1px;font-size:8px;color:var(--muted)}
+.sgc em{font-style:normal;margin-left:1px;padding:0 2px;border-radius:3px;background:var(--accent);color:#1a1206;font-size:8px;font-weight:700}
+.sgc small{font-size:9px;font-weight:700}.sgc small.win{color:var(--win)}.sgc small.lose{color:var(--lose)}
+.sgc.k-A{box-shadow:inset 3px 0 0 var(--atk)}.sgc.k-D{box-shadow:inset 3px 0 0 var(--def)}.sgc.k-T{box-shadow:inset 3px 0 0 var(--trap)}.sgc.k-B{box-shadow:inset 3px 0 0 #c4772a}
+.sgc.open{background:rgba(40,48,60,.85)}.sgc.peek{color:#f2c46b;border-style:dashed}.sgc.mine{border-color:var(--accent);cursor:pointer}.sgc.empty{opacity:.55}
+.sgc.now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 10px rgba(226,178,71,.55)}
 .sgcall{font-size:44px;font-weight:700;letter-spacing:.15em;color:#fff;text-shadow:0 0 12px rgba(0,0,0,.9),0 0 24px rgba(226,178,71,.6);animation:sgcall 2.6s ease-out both}
 @keyframes sgcall{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 .stage.clash.play .samurai.opp,.stage.clash.play .samurai.opp.lunge{animation:dashO .55s ease-out}
@@ -2407,7 +2408,7 @@ function gameHTML(){
     oppSlot=G.cBurned?burntHTML(def(G.cBurned),C,'reveal','燃やした','守りなし'):!cd?'<div class="big empty reveal">見送った</div>':cd.type==='T'?`<div class="big back t-T reveal">${ART_IMG.has('T')?'<img src="art/cards/T.png" alt="">':''}<span>罠を張った</span></div>`:bigHTML(cd,'reveal');
     meSlot=G.pBurned?burntHTML(def(G.pBurned),P,'reveal','燃やした','守りなし'):!pd?'<div class="big empty reveal">見送った</div>':bigHTML(pd,'reveal');
   }else{
-    if(ph==='arrange'){oppSlot=`<div class="big empty">相手が<br>並べている</div>`;meSlot=G.sel?bigHTML(def(G.sel),'dim'):`<div class="big empty">${G.sgPlan.length+1}番に<br>置く札を選ぶ</div>`}else{
+    if(ph==='arrange'){oppSlot=`<div class="big empty">並べ中</div>`;meSlot=G.sel?bigHTML(def(G.sel),'dim'):`<div class="big empty">${G.sgPlan.length<SG_SLOTS?`${G.sgPlan.length+1}番を<br>選ぶ`:'並べ<br>終えた'}</div>`}else{
     oppSlot=`<div class="big empty">${G.cPre?`相手は<br><b>${actKind(G.cPre)}</b>`:'相手が選んでいる'}</div>`;
     meSlot=G.pBurn?burntHTML(def(G.pBurn),P,'','燃やす','次のターンから'):G.sel?bigHTML(def(G.sel),'dim'):'<div class="big empty">出す札か<br>燃やす札を選ぶ</div>';}
   }
@@ -2456,7 +2457,7 @@ function gameHTML(){
     if(lines.length)info+=`<ul class="msgs">${lines.map(m=>`<li>${m}</li>`).join('')}</ul>`;}
   }
   if(ph==='arrange'){if(Date.now()-(G.sgRoundAt||0)<2600&&!G.sgLock)center+=`<div class="sgcall">第${SG_NUM[G.sgRound-1]}合</div>`;
-    info+=`<div class="notice">${G.sgLock?`<b>並べ直し</b>：${G.sgLock+1}番から先を並べ直せる（${G.sgPeek==='shingan'?'相手の残りの札':'相手の残りの札の種類'}が上の表に見えている）`:`<b>5枚を順に伏せる</b>：札をタップで選び、もう一度タップで${G.sgPlan.length+1}番に置く。燃やした気力は、そのあとの札に使える。並べた札をタップで外す`}</div>`}
+    if(G.sgLock)info+=`<div class="notice"><b>並べ直し</b>：${G.sgLock+1}番から先（左に相手の残りが見える）</div>`;else if(!G.sgPlan.length&&!G.sel)info+=`<div class="notice">札をタップ→もう一度で置く。燃やした気力は後の番に使える</div>`}
   if(G.tut!=null)info+=G.notices.map(n=>`<div class="notice${n.alert?' alert':''}${n.coach?' coach':''}">${n.t}</div>`).join('');
   // お知らせ（背水・攻撃できない など）：画面の上に少しだけ出して消える（舞台には重ねない）
   const now=Date.now();let toasts='';
@@ -2514,19 +2515,18 @@ function gameHTML(){
     <section class="gauge" aria-label="橋">
       <div class="cells">${cells.join('')}</div>${zoom}
     </section>
-    <section class="battle stage${revealed?' rev':''}${play?' play':''}${G.sg&&play?' clash':''}${finale?' finale':''}${play&&G.yomi&&G.yomi.who==='p'?' shake':''}" ${ph==='result'&&!G.over?'data-act="next"':(ph==='select'||ph==='arrange')&&G.detail?'data-act="unzoom"':''} style="${stageStyle}" aria-label="場">
+    <section class="battle stage${revealed?' rev':''}${play?' play':''}${G.sg?' sgst':''}${G.sg&&play?' clash':''}${finale?' finale':''}${play&&G.yomi&&G.yomi.who==='p'?' shake':''}" ${ph==='result'&&!G.over?'data-act="next"':(ph==='select'||ph==='arrange')&&G.detail?'data-act="unzoom"':''} style="${stageStyle}" aria-label="場">
       <div class="sky" aria-hidden="true"><i class="moon"></i>${petals}</div>${duel}
       ${G.nr&&ph==='select'?`<div class="sansukumi" aria-label="三すくみ：攻撃は燃やす・罠に強い、防御は攻撃に強い、罠は防御に強い"><span class="a">攻</span>→<span class="t">罠</span><span class="b">燃</span><br><span class="d">防</span>→<span class="a">攻</span><br><span class="t">罠</span>→<span class="d">防</span></div>`:''}
       <div class="gtxt">${gTxt}</div>
       ${G.char&&G.turn===1&&ph==='select'&&Date.now()-(G.introAt||0)<3200?`<div class="nanori" aria-live="polite"><i class="nanori-img" aria-hidden="true">${charImg(G.char)}</i><span>今宵の相手</span><b>${G.char.name}</b><q>${G.char.intro}</q></div>`:''}
       ${cutinHTML()}
       ${finale?`<div class="kessen" aria-hidden="true">${G.over.winner?'勝負あり':'引き分け'}</div>`:''}
-      <div class="slot"><span class="who">相手</span><div class="bigwrap">${oppSlot}</div></div>
+      ${G.sg?sgColHTML('c'):''}<div class="slot"><span class="who">相手</span><div class="bigwrap">${oppSlot}</div></div>
       <div class="center"><div class="calls">${center}</div></div>
-      <div class="slot"><span class="who">あなた</span><div class="bigwrap">${meSlot}</div></div>
+      <div class="slot"><span class="who">あなた</span><div class="bigwrap">${meSlot}</div></div>${G.sg?sgColHTML('p'):''}
       <div class="info" aria-live="polite">${G.char&&G.turn===1&&ph==='select'&&Date.now()-(G.introAt||0)<3200?'':info}</div>
     </section>
-    ${G.sg?sgBarHTML():''}
     ${oppHand?`<section class="opp-row${picking?' picking':''}" aria-label="相手の手札"><span class="opp-lbl">${picking?(G.pick[0].kind==='seal'?`封じる札を<br>選ぶ`:'奪う札を<br>選ぶ'):'相手の<br>手札'}</span><div class="opp-hand${isOpen()?' open':''}" style="--n:${Math.max(4,C.hand.length)}">${oppHand}</div></section>`:''}
     <section class="side me-side" aria-label="あなた">
       <div class="side-head"><div class="who-line">${energyHTML(P)}</div>${sideChips(P,true)}</div>
@@ -2536,18 +2536,25 @@ function gameHTML(){
     ${toasts?`<div class="toasts" aria-live="polite">${toasts}</div>`:''}
     ${G.over&&!finale?overHTML():''}${G.modal?modalHTML():''}`;
 }
-/* 三合勝負の表：相手とあなたの5枠。開いた枠は札と押した歩数、いまの枠は光る */
-function sgBarHTML(){
-  const ph=G.phase,row=G.sgRows[G.sgRound-1]||[],cur=G.sgSlot,P=G.p;
+/* 三合勝負の並び：舞台の左（相手）と右（あなた）に、1番〜5番を縦に。開いた枠は札と押した歩数、いまの番が光る */
+function sgColHTML(side){
+  const ph=G.phase,row=G.sgRows[G.sgRound-1]||[],cur=G.sgSlot;
   const kindOf=p=>!p?'—':p.burn?'燃':({A:'攻',D:'防',T:'罠'})[def(p.x).type];
-  const cells=side=>{let h='';for(let i=0;i<SG_SLOTS;i++){const done=row[i],now=ph!=='arrange'&&cur===i;let t='',cls='';
-    if(side==='c'){if(done){t=done.c;cls=' open'}else if(G.sgPeek&&G.sgCPlan&&G.sgCPlan[i]){const p=G.sgCPlan[i];t=G.sgPeek==='shingan'?(p.burn?'燃やす':sgShort(def(p.x))):kindOf(p);cls=' peek'}else t='伏'}
-    else{const p=G.sgPlan[i];if(done){t=done.p;cls=' open'}else if(p){t=`${p.burn?'燃 ':''}${sgShort(def(p.x))}`;cls=ph==='arrange'&&i>=G.sgLock?' mine':' set'}else t=ph==='arrange'&&i===G.sgPlan.length?'ここ':'';
+  const tyc=p=>!p?'':p.burn?' k-B':' k-'+def(p.x).type;
+  let h='';
+  for(let i=0;i<SG_SLOTS;i++){const done=row[i],now=ph!=='arrange'&&cur===i;let t='',cls='';
+    if(side==='c'){const p=G.sgCPlan&&G.sgCPlan[i];
+      if(done){t=done.c;cls=' open'+(done.c==='燃やす'?' k-B':done.c==='罠'?' k-T':p&&!p.burn?' k-'+def(p.x).type:'')}
+      else if(G.sgPeek&&p){t=G.sgPeek==='shingan'?(p.burn?'燃やす':sgShort(def(p.x))):kindOf(p);cls=' peek'+tyc(p)}else t='伏'}
+    else{const p=G.sgPlan[i];
+      if(done){t=done.p;cls=' open'+tyc(p)}
+      else if(p){t=`${p.burn?'燃 ':''}${sgShort(def(p.x))}`;cls=(ph==='arrange'&&i>=G.sgLock?' mine':' set')+tyc(p)}
+      else t=ph==='arrange'&&i===G.sgPlan.length?'ここ':'';
       if(p&&p.ougi)t+='<em>奥</em>'}
     const net=done&&side==='p'?`<small class="${done.net>0?'win':done.net<0?'lose':''}">${done.net>0?'+'+done.net:done.net||'±0'}</small>`:'';
     const act=side==='p'&&ph==='arrange'&&G.sgPlan[i]&&i>=G.sgLock?` data-act="sg-unplan" data-i="${i}"`:'';
-    h+=`<${act?'button':'div'} class="sgc${cls}${now?' now':''}"${act}><b>${i+1}</b><span>${t}</span>${net}</${act?'button':'div'}>`}return h};
-  return `<section class="sgbar" aria-label="斬り合いの表"><div class="sgrow"><span class="sglbl">相手</span>${cells('c')}</div><div class="sgrow"><span class="sglbl">あなた</span>${cells('p')}</div></section>`;
+    h+=`<${act?'button':'div'} class="sgc${cls}${now?' now':''}${!t&&!net?' empty':''}"${act}><b>${i+1}</b><span>${t}</span>${net}</${act?'button':'div'}>`}
+  return `<div class="sgcol ${side==='c'?'opp':'me'}" aria-label="${side==='c'?'相手':'あなた'}の並び">${h}</div>`;
 }
 function overHTML(){
   if(G.tut!=null)return `<div class="modal-bg"><div class="modal result-modal" role="dialog" aria-modal="true" aria-labelledby="ovt">
