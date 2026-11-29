@@ -1147,8 +1147,9 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
   };
   trap(P,cd,kc,nc,true,cb,pd);trap(C,pd,kp,np,false,pb,cd);
   if(G.nr){
-    if(pd&&pd.type==='T'&&kc==='D'){toC+=NR_LURE;notes.push(`誘い出した：守りを固めた相手を${NR_LURE}押す`)}
-    if(cd&&cd.type==='T'&&kp==='D'){toP+=NR_LURE;notes.push(`誘い出された：守りを崩されて${NR_LURE}押された`)}
+    // 誘い出した：罠を張ったターンに相手が防御なら、相手の防御の気力は戻らない（押しはしない）
+    if(pd&&pd.type==='T'&&kc==='D'&&fx.refundC&&cd.eff!=='kamae'){fx.refundC=false;const i=notes.findIndex(n=>n.startsWith('相手の空振りした防御'));if(i>=0)notes.splice(i,1);notes.push('誘い出した：相手の防御の気力は戻らない')}
+    if(cd&&cd.type==='T'&&kp==='D'&&fx.refundP&&pd.eff!=='kamae'){fx.refundP=false;const i=notes.findIndex(n=>n.startsWith('空振りした防御'));if(i>=0)notes.splice(i,1);notes.push('誘い出された：防御の気力が戻らない')}
   }
   // 業火：燃やした札の気力ぶん押す（攻撃ではないので、防御や罠には関係しない）
   if(pb&&using(P,'gouka')&&burnVal(pb,P)>0){const v=Math.min(20,Math.ceil(burnVal(pb,P)/2));toC+=v;fx.ougiP='gouka';notes.push(`業火：燃やした炎で${v}歩押し込む`)}
@@ -2107,7 +2108,7 @@ function menuHTML(){
     <div class="panel">
       <div class="openrule"><div class="row"><span>新ルール：三すくみ（お試し）</span>
         <button class="chip${settings.newRules?' on':''}" data-act="new-rules" aria-pressed="${!!settings.newRules}">${settings.newRules?'オン':'オフ'}</button></div>
-        <p class="small muted">攻撃は燃やす・罠に強い。防御は攻撃に強い。<b>罠は防御に強い</b>（罠を張ったとき相手が防御なら5押す）。<b>攻撃どうしは鍔迫り合い</b>（差だけ押す）。<b>攻撃の札は20まで</b>（攻撃24・30などは攻撃20・気力20になる）。<b>空振りした防御は気力が戻る</b>（相手が攻撃してこなかったら）。オンにすると、手札を見せ合うのはオフになる（オンにも戻せる）。次の試合から効く</p></div>
+        <p class="small muted">攻撃は燃やす・罠に強い。防御は攻撃に強い。<b>罠は防御に強い</b>（罠を張ったとき相手が防御なら、相手の防御の気力は戻らない）。<b>攻撃どうしは鍔迫り合い</b>（差だけ押す）。<b>攻撃の札は20まで</b>（攻撃24・30などは攻撃20・気力20になる）。<b>空振りした防御は気力が戻る</b>（相手が攻撃してこなかったら）。オンにすると、手札を見せ合うのはオフになる（オンにも戻せる）。次の試合から効く</p></div>
       <div class="openrule"><div class="row"><span>手札を見せ合う</span>
         <button class="chip${settings.openHand?' on':''}" data-act="open-hand" aria-pressed="${!!settings.openHand}">${settings.openHand?'オン':'オフ'}</button></div>
         <p class="small muted">オンにすると、お互いの手札が表で見える。何を出せるかは全部分かったうえで、同時に伏せて読み合う。CPU もあなたの手札を見て考える。手札を見る仕組みは、山札と罠を見る効果に変わる（眼の型・心眼・偵察・見切り）</p></div>
