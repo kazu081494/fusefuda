@@ -488,7 +488,7 @@ details.opp-info .dl{margin-top:8px}
 .sgc.k-A{box-shadow:inset 3px 0 0 var(--atk)}.sgc.k-D{box-shadow:inset 3px 0 0 var(--def)}.sgc.k-T{box-shadow:inset 3px 0 0 var(--trap)}.sgc.k-B{box-shadow:inset 3px 0 0 #c4772a}
 .sgc.open{background:rgba(40,48,60,.85)}.sgc.peek{color:#f2c46b;border-style:dashed}.sgc.mine{border-color:var(--accent);cursor:pointer}.sgc.empty{opacity:.55}
 .sgc.now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 10px rgba(226,178,71,.55)}
-.sgcall{font-size:44px;font-weight:700;letter-spacing:.15em;color:#fff;text-shadow:0 0 12px rgba(0,0,0,.9),0 0 24px rgba(226,178,71,.6);animation:sgcall 2.6s ease-out both}
+.sgcall{font-size:36px;white-space:nowrap;margin:0 -60px;text-align:center;font-weight:700;letter-spacing:.12em;color:#fff;text-shadow:0 0 12px rgba(0,0,0,.9),0 0 24px rgba(226,178,71,.6);animation:sgcall 2.6s ease-out both}
 @keyframes sgcall{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 .stage.clash.play .samurai.opp,.stage.clash.play .samurai.opp.lunge{animation:dashO .55s ease-out}
 .stage.clash.play .samurai.me,.stage.clash.play .samurai.me.lunge{animation:dashM .55s ease-out}
@@ -1044,7 +1044,7 @@ const YABUSUMA=6;  // 矢衾：次のターンに届く矢
 const TOAST_MS=5000;  // お知らせが出ている時間
 const NR_LURE=5;  // 新ルール：罠が防御を誘い出したときに押す歩数
 /* 三合勝負（お試しモード）：1試合＝3回の斬り合い。1回ごとに5枚を順に伏せ、1枚ずつ同時に開ける */
-const SG_ROUNDS=3,SG_SLOTS=5,SG_DECK=15,SG_HAND=10,SG_NUM=['一','二','三'];
+const SG_ROUNDS=3,SG_SLOTS=5,SG_DECK=20,SG_HAND=7,SG_TIME=60,SG_SLOW=1.6,SG_NUM=['一','二','三'];
 const KAGE_SWAP=5;  // 影の型：罠が墓地に行くたびに気力+5（発動・張り替え・外された、どれでも）
 /* 選んだ札を縛る：seal＝turns ターン封じる、hostage＝奪って2ターン預かる */
 function applyPick(by,op,x,kind,turns,msgs){const w=by===G.p?'あなた':'相手',v=by===G.p?'相手':'あなた';
@@ -1489,7 +1489,7 @@ function startGame(kata,ougi,opts={}){
   // 相手の引き直し：攻撃の札が1枚も無ければ引き直す
   if(!G.c.hand.some(x=>def(x).type==='A')){G.c.deck.push(...G.c.hand);G.c.hand=[];shuffle(G.c.deck);drawN(G.c,HAND_START);G.cMull=true}
   G.cKnow=opts.know||0;G.cRead=opts.read||.8;if(opts.hand){G.c.handMax=HAND_MAX+opts.hand;drawN(G.c,opts.hand)}G.c.ougiLeft=opts.ougi||1;
-  // 三合勝負：デッキは15枚（いまのデッキをよく切って15枚だけ使う）。手札は斬り合いの初めに7枚まで引く
+  // 三合勝負：デッキは20枚（いまのデッキをよく切って20枚だけ使う）。手札は斬り合いの初めに7枚まで引く
   G.sg=!!settings.sangou&&!opts.story;
   if(G.sg){for(const x of [G.p,G.c]){x.deck.push(...x.hand);x.hand=[];shuffle(x.deck);x.deck=x.deck.slice(0,SG_DECK)}
     G.open=false;applyOpenTexts(false);
@@ -1587,10 +1587,23 @@ function sgCanAdd(x,burn){const P=G.p,plan=G.sgPlan;
   return costOf(x)>e?'気力不足':''}
 /* 外したあと、気力が足りなくなった札を外す */
 function sgFixPlan(){const pl=G.sgPlan,keep=pl.slice(0,G.sgLock);G.sgPlan=keep;for(const p of pl.slice(G.sgLock))if(!sgCanAdd(p.x,p.burn))G.sgPlan.push(p)}
+function sgStartTimer(){clearInterval(G.tId);G.sgEnd=Date.now()+SG_TIME*1000;G.tId=setInterval(sgTick,250)}
+function sgTick(){
+  if(!G||G.phase!=='arrange'||!G.sgEnd){clearInterval(G&&G.tId);return}
+  const left=Math.max(0,(G.sgEnd-Date.now())/1000);
+  const bar=document.getElementById('tbar'),num=document.getElementById('tnum'),box=document.getElementById('tbox');
+  if(bar)bar.style.width=(left/SG_TIME*100)+'%';if(num)num.textContent=Math.ceil(left)+'秒';if(box)box.classList.toggle('low',left<=10);
+  if(left<=0){clearInterval(G.tId);sgAutoFill();log('時間切れ：残りの番を自動で並べた');G.notices.push({t:'時間切れ：残りの番を自動で並べた',alert:true});sgGo()}
+}
+/* 残りの番を、手札の左から順に埋める（出せる札を優先、無ければ燃やす） */
+function sgAutoFill(){G.sel=null;G.sgOugiNext=false;
+  for(let g=0;g<20&&G.sgPlan.length<sgNeed();g++){const left=G.p.hand.filter(x=>!G.sgPlan.some(p=>p.x===x));
+    const x=left.find(x=>!sgCanAdd(x,false)),y=left.find(x=>!sgCanAdd(x,true));
+    if(x)G.sgPlan.push({x,burn:false});else if(y)G.sgPlan.push({x:y,burn:true});else break}}
 const sgNeed=()=>{const left=G.p.hand.filter(x=>!G.sgPlan.some(p=>p.x===x));return left.some(x=>!sgCanAdd(x,false)||!sgCanAdd(x,true))?Math.min(SG_SLOTS,G.sgLock+G.p.hand.length):G.sgPlan.length};
 function sgNext(){
   if(G.sgCReplan){G.sgCReplan=false;G.sgCPlan=sgCpuPlan(G.sgSlot+1,true)}
-  if(G.sgReplan&&G.sgSlot!=null&&G.sgSlot<SG_SLOTS-1){G.sgPeek=G.sgReplan;G.sgReplan=null;G.sgLock=G.sgSlot+1;G.sgPlan=G.sgPlan.slice(0,SG_SLOTS);G.sgOugiNext=false;sgFixPlan();G.phase='arrange';G.sel=null;G.detail=null;G.burnMode=false;render();return}
+  if(G.sgReplan&&G.sgSlot!=null&&G.sgSlot<SG_SLOTS-1){G.sgPeek=G.sgReplan;G.sgReplan=null;G.sgLock=G.sgSlot+1;G.sgPlan=G.sgPlan.slice(0,SG_SLOTS);G.sgOugiNext=false;sgFixPlan();G.phase='arrange';G.sel=null;G.detail=null;G.burnMode=false;sgStartTimer();render();return}
   G.sgReplan=null;
   if(G.sgSlot!=null&&G.sgSlot<SG_SLOTS-1){G.sgSlot++;return sgRunSlot()}
   if(G.sgSlot!=null){G.sgSlot=null;G.sgRound++;
@@ -1607,7 +1620,7 @@ function sgBeginRound(){
   if(G.sgRound>1){G.notices.push({t:`第${SG_NUM[G.sgRound-1]}合：張っていた罠は消え、手札を${SG_HAND}枚まで引いた。奥義もまた使える`});msgs.forEach(m=>G.notices.push({t:m}))}
   log(`第${SG_NUM[G.sgRound-1]}合`);
   Object.assign(G,{sgPlan:[],sgCPlan:null,sgLock:0,sgPeek:null,sgReplan:null,sgCReplan:false,sgOugiNext:false,sgRoundAt:Date.now(),phase:'arrange',sel:null,detail:null,burnMode:false});
-  G.sgRows[G.sgRound-1]=[];render();
+  G.sgRows[G.sgRound-1]=[];sgStartTimer();render();
 }
 /* 相手（CPU）の並び：from 番目から、手札と気力を仮に減らしながら1枚ずつ選ぶ。peek なら、あなたの並びを見て選ぶ */
 function sgCpuPlan(from,peek){
@@ -1638,6 +1651,7 @@ function sgCpuOugi(){
 /* 斬り合いを始める（並べ終えたら） */
 function sgGo(){
   if(G.phase!=='arrange'||G.sgPlan.length<sgNeed())return;
+  clearInterval(G.tId);G.sgEnd=null;
   if(G.sgLock===0){G.sgCPlan=sgCpuPlan(0,false);G.sgSlot=0}else G.sgSlot=G.sgLock;
   sgRunSlot();
 }
@@ -2013,7 +2027,7 @@ function resolve(){
   if(!G.over){
     const n=r.notes.length+msgs.length,alert=G.notices.some(x=>x.alert);
     // 結果を見る時間：短めを基本に、説明が多いほど少し長く。メニューの「結果のあと進む速さ」で倍率を変える
-    G.autoMs=Math.round(Math.min(3800,1600+n*450+(alert?500:0))*(SPEEDS[settings.speed]||1));
+    G.autoMs=Math.round(Math.min(3800,1600+n*450+(alert?500:0))*(SPEEDS[settings.speed]||1)*(G.sg?SG_SLOW:1));
     if(G.tut!=null){const t=tutStep();G.notices=G.notices.filter(n=>!n.coach);if(t&&t.after)G.notices.push({t:t.after,coach:true})}
     else if(!G.pick.length)G.autoT=setTimeout(()=>{if(G&&G.phase==='result'&&!G.over)startTurn()},G.autoMs);
   }
@@ -2247,7 +2261,7 @@ function menuHTML(){
     <div class="panel">
       <div class="openrule"><div class="row"><span>三合勝負（お試しモード）</span>
         <button class="chip${settings.sangou?' on':''}" data-act="sangou" aria-pressed="${!!settings.sangou}">${settings.sangou?'オン':'オフ'}</button></div>
-        <p class="small muted">1試合は<b>3回の斬り合い</b>。1回の斬り合いでは、手札10枚から<b>5枚を選んで順番に伏せ</b>、1枚ずつ同時に開けて斬り合う。燃やした気力は、そのあとの札に使える。奥義は、置いた札の番で使う（斬り合いごとに1回）。罠は斬り合いが終わると消える。相手の手札は見えない（攻・防・罠の内訳だけ見える）。デッキは15枚（いまのデッキを切って15枚だけ使う）。3回終わって端まで届かなければ、橋の上の位置で決着。次の試合から効く</p></div>
+        <p class="small muted">1試合は<b>3回の斬り合い</b>。1回の斬り合いでは、手札7枚から<b>5枚を選んで順番に伏せ</b>（1分以内）、1枚ずつ同時に開けて斬り合う。燃やした気力は、そのあとの札に使える。奥義は、置いた札の番で使う（斬り合いごとに1回）。罠は斬り合いが終わると消える。相手の手札は見えない（攻・防・罠の内訳だけ見える）。デッキは20枚（いまのデッキを切って20枚だけ使う）。3回終わって端まで届かなければ、橋の上の位置で決着。次の試合から効く</p></div>
       <div class="openrule"><div class="row"><span>新ルール：三すくみ（お試し）</span>
         <button class="chip${settings.newRules?' on':''}" data-act="new-rules" aria-pressed="${!!settings.newRules}">${settings.newRules?'オン':'オフ'}</button></div>
         <p class="small muted">攻撃は燃やす・罠に強い。防御は攻撃に強い。<b>罠は防御に強い</b>（罠を張ったとき相手が防御なら、相手の防御の気力は戻らない）。<b>攻撃どうしは鍔迫り合い</b>（差だけ押す）。<b>攻撃の札は20まで</b>（攻撃24・30などは攻撃20・気力20になる）。<b>奥義は気をためて撃つ</b>（読み勝ち・10以上押し込まれたで気+1。3たまるたびに撃てる。柳の受け・幻惑・不動は2ターン）。<b>空振りした防御は気力が戻る</b>（相手が攻撃してこなかったら）。オンにすると、手札を見せ合うのはオフになる（オンにも戻せる）。次の試合から効く</p></div>
@@ -2505,7 +2519,7 @@ function gameHTML(){
   else actions=`<button class="btn wide sub" disabled>　</button>`;
 
   return `<div class="topbar"><span class="turn">${G.sg?`第${SG_NUM[G.sgRound-1]||'三'}合${G.sgSlot!=null&&ph!=='arrange'?` ${G.sgSlot+1}/${SG_SLOTS}`:''}`:`${G.turn}手目`}</span>
-      ${ph==='select'&&settings.timer&&G.tut==null?`<div class="timer" id="tbox"><i id="tbar" style="width:100%"></i></div><span class="tnum" id="tnum">${settings.timer}秒</span>`:'<div class="spacer"></div>'}
+      ${ph==='arrange'&&G.sgEnd?`<div class="timer" id="tbox"><i id="tbar" style="width:${Math.max(0,(G.sgEnd-Date.now())/SG_TIME/10)}%"></i></div><span class="tnum" id="tnum">${Math.ceil(Math.max(0,G.sgEnd-Date.now())/1000)}秒</span>`:ph==='select'&&settings.timer&&G.tut==null?`<div class="timer" id="tbox"><i id="tbar" style="width:100%"></i></div><span class="tnum" id="tnum">${settings.timer}秒</span>`:'<div class="spacer"></div>'}
       <button class="btn ghost tiny${settings.sound?' on':''}" data-act="sound" aria-label="音の切り替え（いま：${!settings.sound?'音なし':settings.bgm?'効果音と曲':'効果音のみ'}）">${!settings.sound?'音なし':settings.bgm?'効果音＋曲':'効果音'}</button>
       <button class="btn ghost tiny" data-act="open-log">記録</button>
       <button class="btn ghost tiny" data-act="resign">投了</button></div>
@@ -2530,7 +2544,7 @@ function gameHTML(){
     ${oppHand?`<section class="opp-row${picking?' picking':''}" aria-label="相手の手札"><span class="opp-lbl">${picking?(G.pick[0].kind==='seal'?`封じる札を<br>選ぶ`:'奪う札を<br>選ぶ'):'相手の<br>手札'}</span><div class="opp-hand${isOpen()?' open':''}" style="--n:${Math.max(4,C.hand.length)}">${oppHand}</div></section>`:''}
     <section class="side me-side" aria-label="あなた">
       <div class="side-head"><div class="who-line">${energyHTML(P)}</div>${sideChips(P,true)}</div>
-      <div class="hand${G.sg&&P.hand.length>HAND_MAX?' sgh':P.hand.length>HAND_MAX?' stack':''}" style="--n:${G.sg&&P.hand.length>HAND_MAX?5:Math.max(HAND_MAX,P.hand.length)}">${hand}</div>
+      <div class="hand${G.sg&&P.hand.length>HAND_MAX?' sgh':P.hand.length>HAND_MAX?' stack':''}" style="--n:${G.sg&&P.hand.length>HAND_MAX?Math.ceil(P.hand.length/2):Math.max(HAND_MAX,P.hand.length)}">${hand}</div>
       <div class="actions">${actions}</div>
     </section>
     ${toasts?`<div class="toasts" aria-live="polite">${toasts}</div>`:''}
