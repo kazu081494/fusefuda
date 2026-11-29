@@ -589,6 +589,7 @@ details.opp-info .dl{margin-top:8px}
 .btn.sub.on{background:var(--lose);color:var(--ink)}
 .card.burn{opacity:.6;box-shadow:0 0 0 3px var(--lose)}
 .energy .plus{color:var(--lose);font-weight:700;font-size:13px;margin-left:1px}
+.who-line>.gain{color:var(--win);font-family:var(--font-display);font-weight:800;font-size:20px;margin-left:4px}
 .energy .gain{color:var(--win);font-weight:700;font-size:13px;margin-left:2px;animation:pop .5s ease-out both}
 @keyframes pop{from{transform:scale(1.8);opacity:0}to{transform:none;opacity:1}}
 /* 燃やした札：札は薄く、上に「燃やした 気力+n」の帯 */
@@ -1592,7 +1593,12 @@ function useOugi(){
 const sgShort=d=>d.eff?d.name:TY[d.type].name+d.num;
 /* 並べた札のうち、k番目（0から）を出す時点の気力の見込み（燃やした分は、そのあとの札に使える） */
 /* 花見で一杯（賽）は、振るまで分からないので、多く見て 30（少なく見て 5）。足りなければ、開けたときに見送り */
-function sgEnergyAt(s,plan,k,low){let e=s.energy;for(let j=G.sgLock;j<k&&j<plan.length;j++){const p=plan[j];if(!p)continue;if(p.burn)e+=burnVal(def(p.x),s)+(def(p.x).eff==='hanami'?(low?5:30):0);else e-=costOf(p.x)}return e}
+/* 出したら気力が増える札（開けたときに効く）。伏せた時点で決まっているので、並べるときに足す。相手の効果で崩れたら、そのとき見送り */
+const SG_OPEN_GAIN={meisou:15,hikiashi:20};
+function sgEnergyAt(s,plan,k,low){let e=s.energy;for(let j=G.sgLock;j<k&&j<plan.length;j++){const p=plan[j];if(!p)continue;if(p.burn)e+=burnVal(def(p.x),s)+(def(p.x).eff==='hanami'?(low?5:30):0);else e+=-costOf(p.x)+(SG_OPEN_GAIN[def(p.x).eff]||0)}return e}
+/* 並べた札で増える気力の合計（燃やす・瞑想など）。花見で一杯は賽しだい */
+function sgGainHTML(){let n=0,dice=false;for(const p of G.sgPlan.slice(G.sgLock)){const d=def(p.x);if(p.burn){n+=burnVal(d,G.p);if(d.eff==='hanami')dice=true}else n+=SG_OPEN_GAIN[d.eff]||0}
+  return n||dice?`<span class="gain">${n>0?'+'+n:n<0?n:''}${dice?'＋賽':''}</span>`:''}
 const sgDice=x=>!G.burnMode&&costOf(x)>sgEnergyAt(G.p,G.sgPlan,G.sgPlan.length,true);
 /* その札を次の枠に置けるか（理由。置けるなら空） */
 function sgCanAdd(x,burn){const P=G.p,plan=G.sgPlan;
@@ -1648,7 +1654,7 @@ function sgCpuPlan(from,peek){
     let x=ch.play||ch.burn,burn=!ch.play;
     if(!x){x=C.hand.filter(i=>!burnBlock(C,i)).sort((a,b)=>burnVal(def(a),C)-burnVal(def(b),C))[0];burn=true}
     if(!x){out[j]=null;continue}
-    out[j]={x,burn};removeFrom(C.hand,x);C.energy+=burn?burnVal(def(x),C):-costOf(x);
+    out[j]={x,burn};removeFrom(C.hand,x);C.energy+=burn?burnVal(def(x),C):-costOf(x)+(SG_OPEN_GAIN[def(x).eff]||0);
   }
   C.hand=h0;C.energy=e0;
   if(!C.ougiUsed&&!out.some(p=>p&&p.ougi)&&Math.random()<0.85){const o=C.ougi,need=['issen','gouka','senzai','gougeki'].includes(o)?'A':o==='uke'?'D':null;
@@ -2564,7 +2570,7 @@ function gameHTML(){
     </section>
     ${oppHand?`<section class="opp-row${picking?' picking':''}" aria-label="相手の手札"><span class="opp-lbl">${picking?(G.pick[0].kind==='seal'?`封じる札を<br>選ぶ`:'奪う札を<br>選ぶ'):'相手の<br>手札'}</span><div class="opp-hand${isOpen()?' open':''}" style="--n:${Math.max(4,C.hand.length)}">${oppHand}</div></section>`:''}
     <section class="side me-side" aria-label="あなた">
-      <div class="side-head"><div class="who-line">${energyHTML(P)}</div>${sideChips(P,true)}</div>
+      <div class="side-head"><div class="who-line">${energyHTML(P)}${ph==='arrange'?sgGainHTML():''}</div>${sideChips(P,true)}</div>
       <div class="hand${G.sg&&P.hand.length>HAND_MAX?' sgh':P.hand.length>HAND_MAX?' stack':''}" style="--n:${G.sg&&P.hand.length>HAND_MAX?Math.ceil(P.hand.length/2):Math.max(HAND_MAX,P.hand.length)}">${hand}</div>
       <div class="actions">${actions}</div>
     </section>
