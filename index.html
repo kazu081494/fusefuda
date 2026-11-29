@@ -475,6 +475,9 @@ details.opp-info .dl{margin-top:8px}
 .sansukumi{position:absolute;left:6px;bottom:6px;z-index:3;font-size:11px;line-height:1.5;color:#c9d3df;background:rgba(6,9,14,.7);border:1px solid var(--line);border-radius:6px;padding:3px 6px;pointer-events:none}
 .sansukumi span{display:inline-block;min-width:1.3em;text-align:center;font-weight:700;border-radius:3px;margin:0 1px}
 .sansukumi .a{color:#fff;background:var(--atk)}.sansukumi .d{color:#fff;background:var(--def)}.sansukumi .t{color:#fff;background:var(--trap)}.sansukumi .b{color:#fff;background:#8a5a20}
+.chip.ki{letter-spacing:1px;color:var(--accent)}
+.chip.ki.full{background:var(--lose);color:var(--ink);font-weight:700}
+.btn.kiready{box-shadow:0 0 0 2px var(--accent),0 0 14px rgba(226,178,71,.6)}
 .pile{display:flex;flex-direction:column;gap:6px}
 .pile-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .pile-h b{font-size:16px}
@@ -1020,8 +1023,13 @@ function applyPick(by,op,x,kind,turns,msgs){const w=by===G.p?'あなた':'相手
   else{removeFrom(op.hand,x);(op.held=op.held||[]).push({x,back:G.turn+2});msgs.push(`人質：${w}は${v}の「${label(def(x))}」を奪った（2ターン後に返す）`)}}
 function graveTrap(s,inst,msgs){s.discard.push(inst);if(s.kata==='kage'){s.energy=clampE(s.energy+KAGE_SWAP);if(msgs)msgs.push(`影の型：${s===G.p?'あなた':'相手'}の罠が墓地へ行き、気力+${KAGE_SWAP}`)}}
 const OUGI_TURNS={genwaku:3,fudou:3},OUGI_FROM=3;  // 奥義は3手目から使える
-const using=(s,k)=>s.ougi===k&&(s.ougiNow||(OUGI_TURNS[k]&&s.genwakuUntil>=G.turn));
-const ougiReady=()=>G.tut!=null||G.turn>=OUGI_FROM;
+/* 新ルール：奥義は「気」を3ためて撃つ（何度でも）。柳の受け・幻惑・不動は2ターン続く */
+const KI_MAX=3,NR_TURNS={uke:2,genwaku:2,fudou:2};
+const NR_OUGI=['issen','gouka','senzai','fudou','uke','genwaku','sakiyomi','shingan','tensei'];
+const NR_OUGI_MAP={gougeki:'issen',kagenui:'sakiyomi',shikabane:'tensei'};  // 新ルールで外した奥義は、近いものに置き換える
+const turnsOf=k=>G&&G.nr?NR_TURNS[k]:OUGI_TURNS[k];
+const using=(s,k)=>s.ougi===k&&(s.ougiNow||(turnsOf(k)&&s.genwakuUntil>=G.turn));
+const ougiReady=(s=G.p)=>G.tut!=null||(G.nr?(s.ki||0)>=KI_MAX:G.turn>=OUGI_FROM);
 /* 型の効果を書くときの言い方 */
 const kataOf=(s,isP)=>`${isP?'あなた':'相手'}の型（${KATA[s.kata].name}）`;
 
@@ -1062,7 +1070,7 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
   }else if(kp==='A'&&kc==='D'){
     const wall=using(C,'uke'),dn=pd.eff==='kuzushi'&&!wall?Math.floor(nc/2):nc;
     if(dn!==nc)notes.push(`崩し：相手の防御${nc}を${dn}に崩した`);
-    if(pd.eff==='kantsu'||using(P,'gougeki')){toC=np;why=pd.eff==='kantsu'?'貫通：防御を無視して押す':'剛撃：防御を無視して押す';if(pd.eff!=='kantsu')fx.ougiP='gougeki'}
+    if(pd.eff==='kantsu'||using(P,'gougeki')||(G.nr&&using(P,'issen'))){toC=np;why=pd.eff==='kantsu'?'貫通：防御を無視して押す':'剛撃：防御を無視して押す';if(pd.eff!=='kantsu')fx.ougiP='gougeki'}
     else if(wall||dn>=np){
       if(pd.eff==='youdou'){fx.nextAtkP=true;why='陽動：防がれたが、跳ね返されない（次のターン攻撃+10）'}
       else if(pd.eff==='yabusame')why='流鏑馬：防がれたが、跳ね返されない'
@@ -1078,7 +1086,7 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
   }else if(kc==='A'&&kp==='D'){
     const wall=using(P,'uke'),dp=cd.eff==='kuzushi'&&!wall?Math.floor(np/2):np;
     if(dp!==np)notes.push(`相手の崩し：あなたの防御${np}を${dp}に崩された`);
-    if(cd.eff==='kantsu'||using(C,'gougeki')){toP=nc;why=cd.eff==='kantsu'?'相手の貫通：防御を無視して押された':'相手の剛撃：防御を無視して押された';if(cd.eff!=='kantsu')fx.ougiC='gougeki'}
+    if(cd.eff==='kantsu'||using(C,'gougeki')||(G.nr&&using(C,'issen'))){toP=nc;why=cd.eff==='kantsu'?'相手の貫通：防御を無視して押された':'相手の剛撃：防御を無視して押された';if(cd.eff!=='kantsu')fx.ougiC='gougeki'}
     else if(wall||dp>=nc){
       if(cd.eff==='youdou'){fx.nextAtkC=true;why='相手の陽動：防いだが、跳ね返せない（相手は次のターン攻撃+10）'}
       else if(cd.eff==='yabusame')why='相手の流鏑馬：防いだが、跳ね返せない'
@@ -1161,8 +1169,8 @@ function outcome(P,C,pd,cd,pb=null,cb=null){
   if(C.volley){toP+=YABUSUMA;notes.push(`相手の矢衾：降りそそぐ矢で${YABUSUMA}押された`)}
   // 千載一遇：押し込めたら賽。偶数なら倍、奇数なら半分（いちばん最後のほうで掛ける）
   for(const [s,isP] of [[P,true],[C,false]]){const v0=isP?toC:toP;if(v0>0&&using(s,'senzai')){const v=roll(s,x=>x%2===0);(fx.dice=fx.dice||[]).push({who:isP?'p':'c',v:[v]});const nv=v%2===0?v0+Math.min(v0,SENZAI_MAX):Math.floor(v0/2);if(isP){toC=nv;fx.ougiP='senzai'}else{toP=nv;fx.ougiC='senzai'}notes.push(`${isP?'':'相手の'}千載一遇：${v}、${v%2===0?'押す量が倍':'押す量が半分'}`)}}
-  if(toC>0&&using(P,'issen')){const g=P.kata==='gou'&&toC>=5?5:0;toC+=10-g;fx.ougiP='issen';notes.push(g?'一閃：剛の5と合わせて10歩押し込む':'一閃：さらに10歩押し込む')}
-  if(toP>0&&using(C,'issen')){const g=C.kata==='gou'&&toP>=5?5:0;toP+=10-g;fx.ougiC='issen';notes.push(g?'相手の一閃：剛の5と合わせて10歩押し込まれた':'相手の一閃：さらに10歩押し込まれた')}
+  if(!G.nr&&toC>0&&using(P,'issen')){const g=P.kata==='gou'&&toC>=5?5:0;toC+=10-g;fx.ougiP='issen';notes.push(g?'一閃：剛の5と合わせて10歩押し込む':'一閃：さらに10歩押し込む')}
+  if(!G.nr&&toP>0&&using(C,'issen')){const g=C.kata==='gou'&&toP>=5?5:0;toP+=10-g;fx.ougiC='issen';notes.push(g?'相手の一閃：剛の5と合わせて10歩押し込まれた':'相手の一閃：さらに10歩押し込まれた')}
   if(using(P,'genwaku')||using(C,'genwaku')){
     const a=toC,b=toP,gp=using(P,'genwaku'),gc=using(C,'genwaku');
     toC=(gp?b:0)+(gc?0:a);toP=(gc?a:0)+(gp?0:b);
@@ -1446,6 +1454,8 @@ function startGame(kata,ougi,opts={}){
   if(opts.cBonus)G.c.energy+=opts.cBonus;
   if(opts.know&&settings.openHand)G.c.energy+=5;
   G.nr=!!settings.newRules;  // 新ルール（三すくみ・お試し）
+  if(G.nr){for(const s of [G.p,G.c]){if(NR_OUGI_MAP[s.ougi])s.ougi=NR_OUGI_MAP[s.ougi];s.ki=0}}
+  applyNrTexts(G.nr);
   G.open=!!settings.openHand;G.knownTrap=new Set();G.knownDeck=new Set();applyOpenTexts(G.open);
   // 相手の引き直し：攻撃の札が1枚も無ければ引き直す
   if(!G.c.hand.some(x=>def(x).type==='A')){G.c.deck.push(...G.c.hand);G.c.hand=[];shuffle(G.c.deck);drawN(G.c,HAND_START);G.cMull=true}
@@ -1461,7 +1471,7 @@ function startTurn(){
     s.energy=clampE(s.energy+ENERGY_GAIN);
     s.noAtk=s.noAtkNext;s.noAtkNext=false;s.noDef=!!s.noDefNext;s.noDefNext=false;s.cap=!!s.capNext;s.capNext=false;s.noBurn=!!s.noBurnNext;s.noBurnNext=false;s.volley=!!s.volleyNext;s.volleyNext=false;s.kaeshi=!!s.kaeshiNext;s.kaeshiNext=false;s.yokoku=s.yokokuNext;s.yokokuNext=false;
     if(s.held&&s.held.length){for(const h of [...s.held])if(h.back<=G.turn){removeFrom(s.held,h);s.hand.push(h.x);G.notices.push({t:`人質：「${label(def(h.x))}」が${s===G.p?'あなた':'相手'}の手札に戻った`});log(`人質：「${label(def(h.x))}」が${s===G.p?'あなた':'相手'}の手札に戻った`)}}
-    s.ougiNow=false;
+    s.ougiNow=false;if(G.nr)s.ougiUsed=false;
     s.haisui=(s===G.p?GOAL+G.gauge:GOAL-G.gauge)<=HAISUI_NEAR;
     for(const t of s.traps)t.active=true;
   }
@@ -1517,11 +1527,11 @@ function ougiNow(me,op){
   return '';
 }
 function useOugi(){
-  const P=G.p;if(G.phase!=='select'||P.ougiUsed||!ougiReady())return;
-  P.ougiUsed=true;P.ougiNow=true;G.pUsedNow=true;if(OUGI_TURNS[P.ougi])P.genwakuUntil=G.turn+OUGI_TURNS[P.ougi]-1;
+  const P=G.p;if(G.phase!=='select'||P.ougiUsed||!ougiReady(P))return;
+  P.ougiUsed=true;P.ougiNow=true;G.pUsedNow=true;if(G.nr)P.ki=0;if(turnsOf(P.ougi))P.genwakuUntil=G.turn+turnsOf(P.ougi)-1;
   log(`奥義「${OUGI[P.ougi].name}」を使った`);
   // 先読み：相手はここで手を決める（あなたの手はまだ知らない）。種類だけ見える
-  if(P.ougi==='shingan'){P.shinganUntil=G.turn+1;G.notices.push({t:isOpen()?'心眼：このターンと次のターン、相手の伏せた罠と山札の上から3枚が見える':'心眼：このターンと次のターン、相手の手札が全部見える',alert:true})}
+  if(P.ougi==='shingan'){P.shinganUntil=G.nr?G.turn:G.turn+1;G.notices.push({t:isOpen()?'心眼：このターンと次のターン、相手の伏せた罠と山札の上から3枚が見える':'心眼：このターンと次のターン、相手の手札が全部見える',alert:true})}
   if(['sakiyomi','shingan','tensei','shikabane'].includes(P.ougi)){G.cutin={who:'p',key:P.ougi,at:Date.now()};playCutinSound()}
   const m=ougiNow(P,G.c);if(m){G.notices.push({t:m});log(m);if(G.sel&&blockReason(P,G.sel))G.sel=null}
   if(P.ougi==='sakiyomi'){G.cPre=G.tut!=null?tutCpu():cpuChoose();G.notices.push({t:`先読み：相手は${actKind(G.cPre)}`,alert:true});log(`先読み：相手は${actKind(G.cPre)}`)}
@@ -1837,6 +1847,8 @@ function resolve(){
   // 読み勝ち：どちらが読み勝ったか。続けて読み勝つと連が伸びる（読まれたら0に戻る）
   const yw=yomiOf(actOf(G.pPlay,G.pBurned),actOf(G.cPlay,G.cBurned),r.base);
   G.yomi=yw;
+  if(G.nr){const gain=(s,why)=>{if((s.ki||0)<KI_MAX){s.ki=(s.ki||0)+1;msgs.push(`${s===P?'あなた':'相手'}の奥義の気+1（${why}）${s.ki>=KI_MAX?'：奥義が撃てる！':''}`)}};
+    if(yw)gain(yw.who==='p'?P:C,'読み勝ち');if(r.net<=-10)gain(P,'大きく押し込まれた');if(r.net>=10)gain(C,'大きく押し込まれた')}
   for(const [s,d,w] of [[P,pd||(G.pBurned&&def(G.pBurned)),'p'],[C,cd||(G.cBurned&&def(G.cBurned)),'c']])if(yw&&yw.who===w&&d&&d.eff==='yomisuji'){s.energy=clampE(s.energy+10);msgs.push(`読み筋：${w==='p'?'あなた':'相手'}は気力+10`)}
   // 眼の型：読み勝ちしたら、さらに5押す（不動の相手は押せない）
   if(yw&&yw.who==='p'&&P.kata==='me'&&G.tut==null&&!using(C,'fudou')){r.net+=ME_YOMI;r.notes.push(`眼の型：読み勝ちで、さらに${ME_YOMI}押す`)}
@@ -1948,6 +1960,10 @@ function applyOpenTexts(on){on=!!on;if(openTxtOn===on)return;openTxtOn=on;const 
   for(const k in src.kata)KATA[k].text=src.kata[k];
   for(const k in src.ougi)OUGI[k].text=src.ougi[k];}
 applyOpenTexts(settings.openHand);
+const NR_TXT={uke:'このターンと次のターン、防御は攻撃の大きさに関係なく防ぎきって、攻撃を跳ね返す',genwaku:'このターンと次のターン、押し込まれるはずの歩数ぶん、逆に相手を押し込む',fudou:'このターンと次のターン、押し込まれない',issen:'このターン、攻撃は防御を無視して押し込む（跳ね返されない）',shingan:'このターン、相手の手札と伏せた罠が全部見える'};
+const NR_BASE={};for(const k in NR_TXT)NR_BASE[k]=OUGI[k].text;
+let nrTxtOn=null;function applyNrTexts(on){on=!!on;if(nrTxtOn===on)return;nrTxtOn=on;for(const k in NR_TXT)OUGI[k].text=on?NR_TXT[k]:NR_BASE[k]}
+applyNrTexts(settings.newRules);
 /* 公開ルールで見えている相手の山札：眼の型は一番上、心眼は上から3枚、偵察で見た札 */
 function oppDeckSeen(){const C=G.c,n=Math.max(G.p.kata==='me'?1:0,(G.p.shinganUntil>=G.turn)?3:0),out=[];
   for(let k=0;k<C.deck.length;k++){const x=C.deck[C.deck.length-1-k];if(k<n||G.knownDeck.has(x.uid))out.push({x,k})}return out}
@@ -1997,7 +2013,7 @@ function cpuChoose(peek){
 }
 /* 相手の奥義：伏せる前に、状況を見て使う */
 function cpuMaybeBefore(){
-  if(!G||G.phase!=='select'||G.c.ougiUsed||G.cPre||!ougiReady())return;
+  if(!G||G.phase!=='select'||G.c.ougiUsed||G.cPre||!ougiReady(G.c))return;
   const C=G.c,P=G.p,late=G.gauge>=GOAL-15||G.gauge<=-(GOAL-20);
   const can=t=>C.hand.some(i=>def(i).type===t&&!blockReason(C,i));
   let use=false;
@@ -2014,8 +2030,10 @@ function cpuMaybeBefore(){
   if(o==='shikabane')use=G.turn>=3&&P.discard.length>=3&&Math.random()<0.3;
   if(o==='senzai')use=can('A')&&C.energy>=15&&Math.random()<0.3;
   if(o==='genwaku')use=P.energy>=20&&(G.gauge>=GOAL-20&&Math.random()<0.5||Math.random()<0.12);
+  // 新ルール：気がたまっていれば、ためこまずに使いやすい（何度でも撃てるので）
+  if(G.nr&&!use&&o!=='tensei'&&(o!=='issen'||can('A'))&&(o!=='uke'||can('D')))use=Math.random()<0.4;
   if(!use)return;
-  C.ougiLeft=(C.ougiLeft||1)-1;C.ougiUsed=C.ougiLeft<=0;C.ougiNow=true;if(OUGI_TURNS[o])C.genwakuUntil=G.turn+OUGI_TURNS[o]-1;if(o==='shingan')C.shinganUntil=G.turn+1;ougiNow(C,P);
+  if(G.nr){C.ki=0;C.ougiUsed=true}else{C.ougiLeft=(C.ougiLeft||1)-1;C.ougiUsed=C.ougiLeft<=0}C.ougiNow=true;if(turnsOf(o))C.genwakuUntil=G.turn+turnsOf(o)-1;if(o==='shingan')C.shinganUntil=G.nr?G.turn:G.turn+1;ougiNow(C,P);
   G.notices.push({t:'相手が奥義を使った',alert:true});log('相手が奥義を使った');saveGame();render();
 }
 
@@ -2108,7 +2126,7 @@ function menuHTML(){
     <div class="panel">
       <div class="openrule"><div class="row"><span>新ルール：三すくみ（お試し）</span>
         <button class="chip${settings.newRules?' on':''}" data-act="new-rules" aria-pressed="${!!settings.newRules}">${settings.newRules?'オン':'オフ'}</button></div>
-        <p class="small muted">攻撃は燃やす・罠に強い。防御は攻撃に強い。<b>罠は防御に強い</b>（罠を張ったとき相手が防御なら、相手の防御の気力は戻らない）。<b>攻撃どうしは鍔迫り合い</b>（差だけ押す）。<b>攻撃の札は20まで</b>（攻撃24・30などは攻撃20・気力20になる）。<b>空振りした防御は気力が戻る</b>（相手が攻撃してこなかったら）。オンにすると、手札を見せ合うのはオフになる（オンにも戻せる）。次の試合から効く</p></div>
+        <p class="small muted">攻撃は燃やす・罠に強い。防御は攻撃に強い。<b>罠は防御に強い</b>（罠を張ったとき相手が防御なら、相手の防御の気力は戻らない）。<b>攻撃どうしは鍔迫り合い</b>（差だけ押す）。<b>攻撃の札は20まで</b>（攻撃24・30などは攻撃20・気力20になる）。<b>奥義は気をためて撃つ</b>（読み勝ち・10以上押し込まれたで気+1。3たまるたびに撃てる。柳の受け・幻惑・不動は2ターン）。<b>空振りした防御は気力が戻る</b>（相手が攻撃してこなかったら）。オンにすると、手札を見せ合うのはオフになる（オンにも戻せる）。次の試合から効く</p></div>
       <div class="openrule"><div class="row"><span>手札を見せ合う</span>
         <button class="chip${settings.openHand?' on':''}" data-act="open-hand" aria-pressed="${!!settings.openHand}">${settings.openHand?'オン':'オフ'}</button></div>
         <p class="small muted">オンにすると、お互いの手札が表で見える。何を出せるかは全部分かったうえで、同時に伏せて読み合う。CPU もあなたの手札を見て考える。手札を見る仕組みは、山札と罠を見る効果に変わる（眼の型・心眼・偵察・見切り）</p></div>
@@ -2137,7 +2155,8 @@ function schoolHTML(){
     <p class="small kataline">${monHTML('kata',settings.deckKata)}<span>型は<b>${KATA[settings.deckKata].name}</b>（デッキの型）：${KATA[settings.deckKata].text}</span></p>
     ${pickFor==='story'?'<p class="small" style="color:var(--accent)">物語：奥義は相手を見てから選び直せる</p>':''}
     <p class="small muted">奥義は1試合に1回、伏せる前に使う大技（3手目から使える）。相手には秘密で、使ったことだけ知らされる。</p>
-    ${Object.entries(OUGI).map(([k,o])=>opt('ougi',k,o)).join('')}
+    ${settings.newRules?'<p class="small" style="color:var(--accent)">新ルール：奥義は、読み勝ちや大きく押し込まれたときにたまる「気」が3になるたびに撃てる（何度でも）</p>':''}
+    ${Object.entries(OUGI).filter(([k])=>!settings.newRules||NR_OUGI.includes(k)).map(([k,o])=>opt('ougi',k,o)).join('')}
     <div class="startbar"><button class="btn wide" data-act="${pickFor==='story'?'story-start':'start-game'}" ${pick.kata&&pick.ougi?'':'disabled'}>${pick.kata&&pick.ougi?`${OUGI[pick.ougi].name}で${pickFor==='story'?'今宵に挑む':'対戦する'}`:'奥義を1つ選ぶ'}</button></div>`;
 }
 function rulesHTML(){
@@ -2211,6 +2230,7 @@ function sideChips(s,isP){
   if(isP)c.push(`<button class="chip ${s.ougiUsed&&!s.ougiNow?'':'on'}" data-act="school-info" aria-label="${kt.name}の型・奥義${og.name}">${monHTML('kata',s.kata)}${monHTML('ougi',s.ougi)}${s.ougiNow?og.name+'中':s.genwakuUntil>=G.turn?`${og.name} 残${s.genwakuUntil-G.turn+1}`:s.ougiUsed?'済':og.name}</button>`);
   else{
     if(!mixOn)c.push(`<span class="chip">手札${s.hand.length}</span>`);
+    if(G.nr)c.push(`<span class="chip ki${(s.ki||0)>=KI_MAX?' full':''}" aria-label="奥義の気${s.ki||0}">気${'●'.repeat(s.ki||0)}${'○'.repeat(KI_MAX-(s.ki||0))}</span>`+(s.genwakuUntil>=G.turn?`<span class="chip warn">${og.name} 残${s.genwakuUntil-G.turn+1}</span>`:''));else
     c.push(`<span class="chip ${s.ougiUsed?'':'warn'}">${s.genwakuUntil>=G.turn?`${og.name} 残${s.genwakuUntil-G.turn+1}`:'奥義'+(s.ougiUsed?'済':'？')}</span>`);
     // 眼の型：相手の手札の内訳が見える
     if(isOpen()){const sn=oppDeckSeen();if(sn.length)c.push(`<span class="chip warn deckline">山の上：${sn.map(({x})=>def(x).eff?def(x).name:label(def(x))).join(' → ')}</span>`)}
@@ -2340,7 +2360,7 @@ function gameHTML(){
   let actions='';const tut=tutStep();
   if(ph==='select')actions=`<div class="acts">
       ${ph==='select'&&G.turn===1&&!G.pMull&&G.tut==null&&!G.pUsedNow&&!G.burnMode?`<button class="btn sub" data-act="mulligan">引き直す<small class="resume-sub">1手目だけ</small></button>`:''}
-      ${!P.ougiUsed&&(!tut||tut.ougi)?(ougiReady()?`<button class="btn sub ougi${tut&&tut.ougi?' glow':''}" data-act="ougi">${OUGI[P.ougi].name}</button>`:`<button class="btn sub ougi" disabled>${OUGI[P.ougi].name}<small class="resume-sub">${OUGI_FROM}手目から</small></button>`):''}
+      ${!P.ougiUsed&&(!tut||tut.ougi)?(ougiReady(P)?`<button class="btn sub ougi${tut&&tut.ougi?' glow':''}${G.nr?' kiready':''}" data-act="ougi">${OUGI[P.ougi].name}</button>`:`<button class="btn sub ougi" disabled>${OUGI[P.ougi].name}<small class="resume-sub">${G.nr?`気 ${P.ki||0}/${KI_MAX}`:OUGI_FROM+'手目から'}</small></button>`):''}
       <button class="btn sub${G.burnMode||G.pBurn?' on':''}${P.noBurn?' dim':''}${tut&&tut.burn&&!G.pBurn?' glow':''}" data-act="burn" ${tut&&!tut.burn?'disabled':''}>${G.burnMode||G.pBurn?'やめる':'燃やす'}</button>
       ${P.hand.some(i=>!blockReason(P,i)||!burnBlock(P,i))?'':'<button class="btn ghost" data-act="pass">何もできない</button>'}
       <button class="btn" data-act="commit" ${G.pBurn||(G.sel&&!blockReason(P,G.sel))?'':'disabled'}>${G.pBurn?'燃やす':'伏せる'}</button></div>`;
@@ -2466,7 +2486,7 @@ document.addEventListener('click',e=>{
   if(act==='close-modal'&&el.classList.contains('modal-bg')&&e.target!==el)return;
   switch(act){
     case 'look':{const kind=el.dataset.kind,list=kind==='scene'?SCENES:MOONS,x=list.find(o=>o.key===el.dataset.key);if(x&&unlocked(x)){settings[kind]=x.key;store.set(KEY_SET,settings);render()}break}
-    case 'new-rules':settings.newRules=!settings.newRules;if(settings.newRules){settings.openHand=false;applyOpenTexts(false)}store.set(KEY_SET,settings);render();break;
+    case 'new-rules':settings.newRules=!settings.newRules;applyNrTexts(settings.newRules);if(settings.newRules&&NR_OUGI_MAP[pick.ougi]){pick.ougi=NR_OUGI_MAP[pick.ougi];settings.ougi=pick.ougi}if(settings.newRules){settings.openHand=false;applyOpenTexts(false)}store.set(KEY_SET,settings);render();break;
     case 'open-hand':settings.openHand=!settings.openHand;applyOpenTexts(settings.openHand);store.set(KEY_SET,settings);render();break;
     case 'snd-sfx':settings.sound=!settings.sound;if(!settings.sound)settings.bgm=false;store.set(KEY_SET,settings);if(!settings.sound)bgmStop();render();break;
     case 'snd-bgm':if(settings.sound&&settings.bgm){settings.bgm=false}else{settings.sound=true;settings.bgm=true}store.set(KEY_SET,settings);render();break;
