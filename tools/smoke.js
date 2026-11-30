@@ -17,7 +17,7 @@ const {chromium}=require('playwright');
       await p.click('[data-act=go-menu]');
     }
     await p.click('[data-act=go-school]');
-    await (await p.$$('[data-act=pick-ougi]'))[g%11].click();
+    {const og=await p.$$('[data-act=pick-ougi]');await og[g%og.length].click();}
     await p.click('[data-act=start-game]');
     for(let i=0;i<120;i++){
       if(await p.$('.modal h2'))break;
